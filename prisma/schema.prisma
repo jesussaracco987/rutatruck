@@ -37,7 +37,12 @@ model User {
   terminosAceptadosEn DateTime?
   /// Hasta cuándo vio (lado empresa) los avisos de transportistas disponibles en la campana.
   disponibilidadesVistasEn DateTime @default(now())
-  cargas            Carga[]            @relation("EmpresaCarga")
+  /// Último inicio de sesión (login, registro o entrada por el chat de publicar).
+  lastLoginAt       DateTime?
+  /// Último uso de la app con sesión abierta. Se actualiza como mucho cada 6 h
+  /// (ver lib/actividad.ts), así que es aproximado.
+  lastActiveAt      DateTime?
+  cargas           Carga[]            @relation("EmpresaCarga")
   cargasAsignadas   Carga[]            @relation("TransportistaAsignado")
   cargasPrivadas    Carga[]            @relation("CargaPrivada")
   postulaciones     Postulacion[]

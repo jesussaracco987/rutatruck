@@ -5,6 +5,7 @@ import { db } from "@/lib/db";
 import { ORIGEN_COOKIE, parseOrigen } from "@/lib/origen";
 import { registrarEvento } from "@/lib/analytics";
 import { createSession, type Role } from "@/lib/session";
+import { registrarLogin } from "@/lib/actividad";
 import { isValidEmail } from "@/lib/validate-email";
 
 type DatosCuenta = {
@@ -72,5 +73,6 @@ export async function crearCuenta(datos: DatosCuenta): Promise<CrearCuentaResult
   cookieStore.delete(ORIGEN_COOKIE);
   await registrarEvento("sign_up", { rol: role });
   await createSession(user.id, role, esFlota);
+  await registrarLogin(user.id);
   return { ok: true, userId: user.id };
 }
