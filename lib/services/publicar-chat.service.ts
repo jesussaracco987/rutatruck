@@ -3,6 +3,7 @@ import { createHmac, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { db } from "@/lib/db";
 import { sendEmail } from "@/lib/resend";
 import { createSession } from "@/lib/session";
+import { registrarLogin } from "@/lib/actividad";
 import { isEmpresa } from "@/lib/roles";
 import { isValidEmail } from "@/lib/validate-email";
 import { parseCargaInput } from "@/lib/carga-input";
@@ -111,6 +112,7 @@ async function ingresarOCrear(datos: { email: string; nombre: string; telefono: 
     }
     await db.user.update({ where: { id: existente.id }, data: { emailVerified: true } });
     await createSession(existente.id, existente.role, existente.esFlota);
+    await registrarLogin(existente.id);
     return { ok: true as const, userId: existente.id, nueva: false, nombre: existente.name };
   }
 

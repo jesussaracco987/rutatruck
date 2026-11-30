@@ -21,3 +21,30 @@ export function inicioDeHoyArgentina(ahora: Date = new Date()): Date {
   const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Argentina/Buenos_Aires" }).format(ahora);
   return new Date(`${dia}T00:00:00.000Z`);
 }
+
+const TZ_ARGENTINA = "America/Argentina/Buenos_Aires";
+
+/**
+ * Cuándo pasó algo, contado en días de Argentina: "hoy", "ayer", "hace 5 días",
+ * y la fecha ("13/10/2026") pasado un mes. Para fechas con hora (lastLoginAt,
+ * lastActiveAt), no para las fechas sin hora de carga o entrega.
+ */
+export function formatHaceDias(fecha: Date | string, ahora: Date = new Date()): string {
+  const f = new Date(fecha);
+  const dias = Math.round(
+    (inicioDeHoyArgentina(ahora).getTime() - inicioDeHoyArgentina(f).getTime()) / 86_400_000
+  );
+  if (dias <= 0) return "hoy";
+  if (dias === 1) return "ayer";
+  if (dias <= 30) return `hace ${dias} días`;
+  return f.toLocaleDateString("es-AR", { timeZone: TZ_ARGENTINA });
+}
+
+/** Fecha y hora en Argentina ("13/11/2026, 14:32"), para tooltips. */
+export function formatFechaHoraArgentina(fecha: Date | string): string {
+  return new Date(fecha).toLocaleString("es-AR", {
+    timeZone: TZ_ARGENTINA,
+    dateStyle: "short",
+    timeStyle: "short",
+  });
+}

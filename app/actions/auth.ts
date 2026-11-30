@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { createSession, deleteSession, type Role } from "@/lib/session";
+import { registrarLogin } from "@/lib/actividad";
 import { crearCuenta } from "@/lib/services/cuenta.service";
 import { isEmpresa, isTransportista } from "@/lib/roles";
 import { normalizarTelefono, pareceTelefono } from "@/lib/telefono";
@@ -94,6 +95,7 @@ export async function login(
   if (!user) return { error: "Credenciales inválidas" };
 
   await createSession(user.id, user.role as Role, user.esFlota);
+  await registrarLogin(user.id);
   redirect(destinoTrasLogin(formData.get("volver"), user.role as Role) ?? dashboardByRole[user.role as Role]);
 }
 
