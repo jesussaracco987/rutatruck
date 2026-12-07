@@ -12,7 +12,7 @@ import { notifyEmpresa, notifyTransportista } from "@/lib/sse";
 import { DIAS_EN_CONFIRMACION_ABANDONADA } from "@/lib/plazos";
 import { getVehiculoLabel } from "@/lib/vehiculos";
 import { etiquetaFecha } from "@/lib/disponibilidad";
-import { emailCargaPublicada, emailPrimeraPostulacion } from "./emails";
+import { emailCargaPublicada, emailNuevaCargaATransportistas, emailPrimeraPostulacion } from "./emails";
 
 /**
  * Los listeners disparan trabajo async (push + SSE) sin bloquear la respuesta
@@ -76,6 +76,11 @@ function alPublicarCarga(carga: Parameters<typeof notificarCargaDisponibleCercan
   after(() =>
     emailCargaPublicada(carga.cargaId).catch((err) =>
       console.error("[listener] email de carga publicada falló:", err),
+    ),
+  );
+  after(() =>
+    emailNuevaCargaATransportistas(carga.cargaId).catch((err) =>
+      console.error("[listener] email de carga nueva a transportistas falló:", err),
     ),
   );
 }

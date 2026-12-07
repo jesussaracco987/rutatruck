@@ -42,12 +42,16 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: "Body inválido" }, { status: 400 });
   }
 
-  const { phone, notifZonaLat, notifZonaLng, notifRadioKm } = body;
+  const { phone, notifZonaLat, notifZonaLng, notifRadioKm, emailNuevasCargas } = body;
 
   const data: Record<string, unknown> = {};
 
   if (phone !== undefined) {
     data.phone = typeof phone === "string" && phone.trim() ? phone.trim() : null;
+  }
+
+  if (typeof emailNuevasCargas === "boolean") {
+    data.emailNuevasCargas = emailNuevasCargas;
   }
 
   if (notifZonaLat !== undefined || notifZonaLng !== undefined) {
