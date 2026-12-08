@@ -26,6 +26,11 @@ model User {
   notifZonaLat      Float?
   notifZonaLng      Float?
   notifRadioKm      Int?
+  /// Recibe por email el aviso de cargas nuevas (lado transportista). Se apaga
+  /// desde Mi cuenta o con el link de baja del propio email.
+  emailNuevasCargas Boolean           @default(true)
+  /// Último email de carga nueva enviado: tope de uno cada 24 h (ver emails.ts).
+  ultimoEmailNuevaCargaEn DateTime?
   /// Canal por el que llegó antes de registrarse (ver lib/origen.ts).
   origenFuente      String?
   origenMedio       String?

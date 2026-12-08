@@ -55,6 +55,8 @@ type Props = {
   avisosDe?: "cargas" | "transportistas";
   /** Cuenta EMPRESA_TRANSPORTISTA: la zona es una sola para los dos lados. */
   zonaCompartida?: boolean;
+  /** Solo lado transportista: si recibe por email el aviso de cargas nuevas. */
+  emailNuevasCargas?: boolean;
 };
 
 const TEXTOS = {
@@ -83,6 +85,7 @@ export default function CuentaForm({
   showNotificaciones = true,
   avisosDe = "cargas",
   zonaCompartida = false,
+  emailNuevasCargas: initialEmailNuevasCargas,
 }: Props) {
   const textos = TEXTOS[avisosDe];
   const [pending, startTransition] = useTransition();
@@ -95,6 +98,8 @@ export default function CuentaForm({
   );
   const [radioKm, setRadioKm] = useState<number | null>(notifRadioKm);
   const [hasZona, setHasZona] = useState(notifZonaLat != null && notifZonaLng != null);
+  const [emailNuevasCargas, setEmailNuevasCargas] = useState(initialEmailNuevasCargas ?? true);
+  const mostrarEmailCargas = avisosDe === "cargas" && !!email && initialEmailNuevasCargas !== undefined;
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   const [telefonoLogin, setTelefonoLogin] = useState(initialTelefonoLogin);
@@ -145,6 +150,7 @@ export default function CuentaForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           phone: phone.trim() || null,
+          ...(mostrarEmailCargas ? { emailNuevasCargas } : {}),
           ...(showNotificaciones
             ? {
                 notifZonaLat: hasZona ? loc?.lat ?? notifZonaLat : null,
@@ -319,6 +325,24 @@ export default function CuentaForm({
           </p>
         )}
       </div>
+      )}
+
+      {mostrarEmailCargas && (
+        <label className="flex items-start gap-3 cursor-pointer">
+          <input
+            type="checkbox"
+            checked={emailNuevasCargas}
+            onChange={(e) => setEmailNuevasCargas(e.target.checked)}
+            className="mt-0.5 h-4 w-4 flex-shrink-0"
+            style={{ accentColor: "var(--primary)" }}
+          />
+          <span className="text-sm" style={{ color: "#374151" }}>
+            Avisarme también por email cuando se publica una carga nueva
+            <span className="block text-xs mt-0.5" style={{ color: "#9CA3AF" }}>
+              Como mucho un email por día. Te llega aunque no tengas activadas las notificaciones.
+            </span>
+          </span>
+        </label>
       )}
 
       {error && (

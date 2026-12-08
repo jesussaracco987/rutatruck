@@ -1,6 +1,8 @@
 import { db } from "@/lib/db";
-import { sendEmail } from "@/lib/resend";
+import { sendEmail, sendEmailBatch } from "@/lib/resend";
 import { absoluteUrl } from "@/lib/site";
+import { urlBajaUnClic, urlPaginaBaja } from "@/lib/email-baja";
+import { TIPO_CARGA_LABELS } from "@/lib/tipos-carga";
 
 /**
  * Emails a quien publica una carga. Son el único aviso que le llega a alguien
@@ -131,4 +133,99 @@ export async function emailPrimeraPostulacion(cargaId: number) {
       pie: "Te avisamos por email solo la primera postulación de cada carga. Las siguientes las ves en ClickCargo.",
     }),
   });
+}
+
+const ROLES_TRANSPORTISTA = ["TRANSPORTISTA", "TRANSPORTISTA_FLOTA", "EMPRESA_TRANSPORTISTA"] as const;
+
+/**
+ * Tope de un email de carga nueva por transportista cada 24 h. El push avisa
+ * de todas; el email es para traer de vuelta al que no entra hace tiempo, y
+ * con varias cargas por día terminaría en spam (y pasaría el límite diario
+ * del plan de Resend).
+ */
+const TOPE_EMAIL_NUEVA_CARGA_MS = 24 * 60 * 60 * 1000;
+
+/** Límite de emails por llamada de la API batch de Resend. */
+const LOTE_RESEND = 100;
+
+/**
+ * Aviso por email de una carga nueva a todos los transportistas con email
+ * (los tres roles), sin filtro de zona. Complementa el push: muchos no
+ * activaron las notificaciones o las perdieron al cambiar de celular.
+ */
+export async function emailNuevaCargaATransportistas(cargaId: number) {
+  const carga = await db.carga.findUnique({
+    where: { id: cargaId },
+    select: {
+      origen: true,
+      destino: true,
+      tipoCarga: true,
+      fechaCarga: true,
+      cantidadCamiones: true,
+      esPrivada: true,
+      empresaId: true,
+    },
+  });
+  if (!carga || carga.esPrivada) return;
+
+  const limite = new Date(Date.now() - TOPE_EMAIL_NUEVA_CARGA_MS);
+  const destinatarios = await db.user.findMany({
+    where: {
+      role: { in: [...ROLES_TRANSPORTISTA] },
+      id: { not: carga.empresaId },
+      email: { not: null },
+      emailNuevasCargas: true,
+      OR: [{ ultimoEmailNuevaCargaEn: null }, { ultimoEmailNuevaCargaEn: { lt: limite } }],
+    },
+    select: { id: true, email: true },
+  });
+  if (destinatarios.length === 0) return;
+
+  const ruta = `${carga.origen} → ${carga.destino}`;
+  const tipo = TIPO_CARGA_LABELS[carga.tipoCarga] ?? carga.tipoCarga;
+  const fecha = carga.fechaCarga.toLocaleDateString("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "America/Argentina/Buenos_Aires",
+  });
+  const camiones = carga.cantidadCamiones > 1 ? ` · ${carga.cantidadCamiones} vehículos` : "";
+  const link = absoluteUrl(`/transportista/cargas/${cargaId}`);
+
+  const emails = destinatarios.map((u) => {
+    const baja = urlPaginaBaja(u.id);
+    const bajaUnClic = urlBajaUnClic(u.id);
+    return {
+      to: u.email!,
+      subject: `Nueva carga: ${ruta}`,
+      headers: bajaUnClic
+        ? { "List-Unsubscribe": `<${bajaUnClic}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
+        : undefined,
+      html: plantilla({
+        titulo: "Hay una carga nueva en ClickCargo",
+        parrafos: [
+          `<strong style="color:#fff;">${escapeHtml(ruta)}</strong>`,
+          `${escapeHtml(tipo)} · ${escapeHtml(fecha)}${camiones}`,
+          "Entrá para ver el detalle y postularte. El cliente elige entre los que se postulan.",
+        ],
+        boton: link ? { texto: "Ver la carga", url: link } : undefined,
+        pie: baja
+          ? `Te llega porque tenés cuenta de transportista en ClickCargo. <a href="${baja}" style="color:#2DD4BF;">No quiero recibir más estos emails</a>.`
+          : "Te llega porque tenés cuenta de transportista en ClickCargo.",
+      }),
+    };
+  });
+
+  for (let i = 0; i < emails.length; i += LOTE_RESEND) {
+    const lote = emails.slice(i, i + LOTE_RESEND);
+    const result = await sendEmailBatch(lote);
+    if (result.error) {
+      console.error("[emails] carga nueva: Resend error:", result.error);
+      continue;
+    }
+    await db.user.updateMany({
+      where: { id: { in: destinatarios.slice(i, i + LOTE_RESEND).map((u) => u.id) } },
+      data: { ultimoEmailNuevaCargaEn: new Date() },
+    });
+  }
 }

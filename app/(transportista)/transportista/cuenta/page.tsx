@@ -19,6 +19,7 @@ export default async function CuentaTransportistaPage() {
       notifZonaLat: true,
       notifZonaLng: true,
       notifRadioKm: true,
+      emailNuevasCargas: true,
     },
   });
 
@@ -59,6 +60,7 @@ export default async function CuentaTransportistaPage() {
             notifZonaLng={user.notifZonaLng}
             notifRadioKm={user.notifRadioKm}
             zonaCompartida={session.role === "EMPRESA_TRANSPORTISTA"}
+            emailNuevasCargas={user.emailNuevasCargas}
           />
         </div>
       </main>

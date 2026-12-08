@@ -8,6 +8,7 @@ import { playStoreUrl, whatsappUrl } from "@/lib/site";
 import { getPrecioPublicacion } from "@/lib/comision";
 import ChatPublicar from "@/app/_components/publicar-chat/ChatPublicar";
 import SumarmeTransportista from "@/app/_components/SumarmeTransportista";
+import VideoComoFunciona from "./VideoComoFunciona";
 
 export type LandingVariant = "empresa" | "transportista";
 
@@ -384,7 +385,8 @@ export default async function Landing({ variant }: { variant: LandingVariant }) 
         <section className="border-t" style={{ borderColor: "#12201F" }}>
           <div className="mx-auto max-w-5xl px-5 py-14">
             <h2 className="text-2xl sm:text-3xl font-black tracking-tight">Cómo funciona</h2>
-            <ol className="mt-8 grid gap-4 md:grid-cols-3">
+            <div className={esEmpresa ? "lg:grid lg:grid-cols-[1fr_260px] lg:gap-10 lg:items-center" : ""}>
+            <ol className={`mt-8 grid gap-4 ${esEmpresa ? "md:grid-cols-3 lg:grid-cols-1" : "md:grid-cols-3"}`}>
               {copy.pasos.map((paso, i) => (
                 <li key={paso.titulo} className="rounded-2xl border p-5" style={TARJETA}>
                   <span
@@ -400,6 +402,12 @@ export default async function Landing({ variant }: { variant: LandingVariant }) 
                 </li>
               ))}
             </ol>
+            {esEmpresa && (
+              <div className="mt-8 mx-auto max-w-[260px]">
+                <VideoComoFunciona src="/videos/enviar-como-funciona.mp4" poster="/videos/enviar-como-funciona.jpg" />
+              </div>
+            )}
+            </div>
           </div>
         </section>
 
