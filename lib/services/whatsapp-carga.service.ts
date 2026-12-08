@@ -10,7 +10,8 @@ import { SITE_URL } from "@/lib/site";
 import { TIPO_CARGA_LABELS } from "@/lib/tipos-carga";
 import { isEmpresa } from "@/lib/roles";
 import { parseCargaInput } from "@/lib/carga-input";
-import { centroDeLocalidad, dentroDeArgentina } from "@/lib/georef";
+import { dentroDeArgentina } from "@/lib/georef";
+import { centroDeLocalidad } from "@/lib/localidades";
 import type { RespuestaWhatsapp } from "@/lib/whatsapp";
 import {
   BORRADOR_VACIO,

@@ -180,7 +180,7 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const vehiculo = buildVehiculo(vBase, vVariant);
-    if (!loc) { setError("Seleccioná una localidad de la lista."); return; }
+    if (!loc && !zona.trim()) { setError("Escribí desde dónde salís a trabajar."); return; }
     if (!vehiculo) { setError("Seleccioná el tipo de vehículo completo."); return; }
 
     const hoy = hoyArgentina();
@@ -196,6 +196,14 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
     setError("");
 
     startTransition(async () => {
+      // Si escribió la ciudad sin elegirla de la lista, se busca por nombre.
+      const base = loc ?? (await buscarLocalidadExacta(zona.trim()).catch(() => null));
+      if (!base) {
+        setError("No encontramos esa localidad. Elegila de la lista.");
+        return;
+      }
+      if (!loc) setLoc(base);
+
       // El viaje necesita coordenadas para dibujarse. Si el texto no se eligió
       // de la lista (o viene de antes, sin coordenadas) se intenta resolver por
       // nombre. Sin origen, sale de su zona base.
@@ -205,7 +213,7 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
         destino = salidaDestinoLoc ?? (await buscarLocalidadExacta(salidaDestino.trim()));
         origen = salidaDesde.trim()
           ? salidaDesdeLoc ?? (await buscarLocalidadExacta(salidaDesde.trim()))
-          : loc;
+          : base;
         if (!destino || !origen) {
           setError("Elegí el origen y el destino del viaje de la lista de localidades.");
           return;
@@ -217,9 +225,9 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           vehiculo,
-          zona: loc.label,
-          lat: loc.lat,
-          lng: loc.lng,
+          zona: base.label,
+          lat: base.lat,
+          lng: base.lng,
           radioKm,
           regresoVacio,
           buscaCarga,
@@ -600,12 +608,12 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
 
       <button
         type="submit"
-        disabled={pending || !loc || !buildVehiculo(vBase, vVariant)}
+        disabled={pending || (!loc && !zona.trim()) || !buildVehiculo(vBase, vVariant)}
         className="w-full py-3.5 rounded-xl font-bold text-sm transition-opacity"
         style={{
           backgroundColor: "var(--primary)",
           color: "#FFFFFF",
-          opacity: pending || !loc || !buildVehiculo(vBase, vVariant) ? 0.6 : 1,
+          opacity: pending || (!loc && !zona.trim()) || !buildVehiculo(vBase, vVariant) ? 0.6 : 1,
         }}
       >
         {pending

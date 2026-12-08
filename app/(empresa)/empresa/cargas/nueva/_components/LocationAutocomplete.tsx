@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
+import { sugerirLocalidades } from "@/lib/georef";
 
 interface Suggestion {
   label: string;
@@ -26,23 +27,6 @@ interface Props {
   onLocationSelect?: (loc: LocationSelection) => void;
 }
 
-async function fetchSuggestions(query: string): Promise<Suggestion[]> {
-  if (query.length < 2) return [];
-  const url = `https://apis.datos.gob.ar/georef/api/localidades?nombre=${encodeURIComponent(query)}&max=8&campos=nombre,provincia.nombre,centroide&orden=nombre`;
-  const res = await fetch(url);
-  if (!res.ok) return [];
-  const data = await res.json();
-  return (data.localidades ?? []).map((l: {
-    nombre: string;
-    provincia: { nombre: string };
-    centroide: { lat: number; lon: number };
-  }) => ({
-    label: `${l.nombre}, ${l.provincia.nombre}`,
-    lat: l.centroide.lat,
-    lng: l.centroide.lon,
-  }));
-}
-
 // Vive en lib/georef para que también la use el bot de WhatsApp (servidor).
 export { buscarLocalidadExacta } from "@/lib/georef";
 
@@ -60,7 +44,7 @@ export default function LocationAutocomplete({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     if (value.length < 2) { setSuggestions([]); setOpen(false); return; }
     debounceRef.current = setTimeout(async () => {
-      const results = await fetchSuggestions(value);
+      const results = await sugerirLocalidades(value).catch(() => []);
       setSuggestions(results);
       setOpen(results.length > 0);
       setActive(-1);
