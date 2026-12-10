@@ -8,6 +8,10 @@ import NotificacionBell from "../../_components/NotificacionBell";
 import { HamburgerMenu } from "@/app/_components/HamburgerMenu";
 import { isFlota } from "@/lib/roles";
 import PostularseButton from "./_components/PostularseButton";
+import ResponderOfertaDirecta from "./_components/ResponderOfertaDirecta";
+import { calcularDesvio, type Desvio } from "@/lib/desvio";
+import { viajeConCoords, whereDisponibilidadVigente } from "@/lib/disponibilidad";
+import { cargaQuedaDePaso } from "@/lib/zona";
 import QuitarMiembroButton from "./_components/QuitarMiembroButton";
 import CompletarViajeButton from "./_components/CompletarViajeButton";
 import AbrirDisputaTransportistaButton from "./_components/AbrirDisputaTransportistaButton";
@@ -25,6 +29,11 @@ import { rutaCargaParaTransportistas, textoCompartirCarga } from "@/lib/comparti
 import { leerInvitacionGrupo, rutaInvitacionGrupo } from "@/lib/grupo-postulacion";
 import { esMatchConfirmado, puedeChatear, chatPrevioHabilitado } from "@/lib/match";
 import { TIPO_CARGA_LABELS as TIPO_LABELS } from "@/lib/tipos-carga";
+
+/** "Rosario, Santa Fe" → "Rosario". */
+function corto(lugar: string): string {
+  return lugar.split(",")[0].trim();
+}
 
 export default async function CargaPublicaPage({
   params,
@@ -86,6 +95,40 @@ export default async function CargaPublicaPage({
 
   const soyAceptado = miPostulacion?.estado === "ACEPTADA";
   const soyAsignado = carga.transportistaAsignadoId === session.userId || soyAceptado;
+
+  // Una oferta directa es solo para el transportista al que se la mandaron.
+  const esParaMi = carga.transportistaDestinadoId === session.userId;
+  if (carga.esPrivada && !esParaMi && !soyAsignado) {
+    redirect("/transportista/cargas");
+  }
+  // Oferta directa sin responder: se acepta o se rechaza, no hay postulación.
+  const ofertaDirectaPendiente = carga.esPrivada && esParaMi && carga.estado === "ACTIVA" && !miPostulacion;
+
+  // Desvío respecto del viaje que anunció: cuántos km de más le significa la
+  // carga. Mientras decide (carga activa) y solo si tiene un viaje vigente.
+  // En una carga pública, solo si le queda de paso: para el resto el número
+  // no dice nada útil y sería una consulta a Mapbox de más.
+  let desvio: (Desvio & { viajeDesde: string; viajeHasta: string }) | null = null;
+  const tramoCarga =
+    carga.origenLat != null && carga.origenLng != null && carga.destinoLat != null && carga.destinoLng != null
+      ? {
+          origen: { lat: carga.origenLat, lng: carga.origenLng },
+          destino: { lat: carga.destinoLat, lng: carga.destinoLng },
+        }
+      : null;
+  if (carga.estado === "ACTIVA" && tramoCarga && !soyAsignado) {
+    const disp = await db.disponibilidadTransportista.findFirst({
+      where: { transportistaId: session.userId, ...whereDisponibilidadVigente() },
+    });
+    const viaje = disp ? viajeConCoords(disp) : null;
+    if (disp && viaje && (carga.esPrivada || cargaQuedaDePaso(tramoCarga, viaje))) {
+      desvio = {
+        ...(await calcularDesvio(viaje, tramoCarga)),
+        viajeDesde: disp.salidaDesde ?? "",
+        viajeHasta: disp.salidaDestino ?? "",
+      };
+    }
+  }
 
   // La comisión es por postulación: cada aceptado paga la suya, y el que ya
   // pagó espera a que paguen los demás de la convocatoria.
@@ -307,6 +350,31 @@ export default async function CargaPublicaPage({
           </div>
         </div>
 
+        {desvio && (
+          <div
+            className="rounded-xl border px-4 py-3 mb-6"
+            style={{ backgroundColor: "#FFF7ED", borderColor: "#FED7AA" }}
+          >
+            <p className="text-xs font-semibold uppercase tracking-wide mb-1" style={{ color: "#B45309" }}>
+              Con tu viaje {corto(desvio.viajeDesde)} → {corto(desvio.viajeHasta)}
+            </p>
+            <p className="text-base font-bold" style={{ color: "#92400E" }}>
+              {desvio.extraKm <= 5
+                ? "Te queda de paso: casi sin desvío"
+                : `${desvio.fuente === "estimado" ? "~" : ""}+${desvio.extraKm.toLocaleString("es-AR")} km de desvío`}
+            </p>
+            <p className="text-sm mt-1" style={{ color: "#B45309" }}>
+              Tu viaje: {desvio.viajeKm.toLocaleString("es-AR")} km · Con esta carga:{" "}
+              {desvio.conCargaKm.toLocaleString("es-AR")} km
+            </p>
+            {desvio.fuente === "estimado" && (
+              <p className="text-xs mt-1" style={{ color: "#B45309" }}>
+                Estimado: puede variar según la ruta.
+              </p>
+            )}
+          </div>
+        )}
+
         {miPostulacion && (chatGrupalId || puedeChatear({ ...miPostulacion, carga })) && (
           <Link
             href={`/transportista/conversaciones/${chatGrupalId ?? miPostulacion.id}`}
@@ -462,7 +530,11 @@ export default async function CargaPublicaPage({
           </div>
         )}
 
-        {!soyAsignado && (
+        {ofertaDirectaPendiente && (
+          <ResponderOfertaDirecta cargaId={carga.id} clienteNombre={carga.empresa.name} />
+        )}
+
+        {!soyAsignado && !carga.esPrivada && (
           <PostularseButton
             cargaId={carga.id}
             miPostulacion={miPostulacion}

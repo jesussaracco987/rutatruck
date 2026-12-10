@@ -30,3 +30,14 @@ export const TIPO_CARGA_COLORES: Record<string, string> = Object.fromEntries(
 export function placeholderDetalleCarga(tipoCarga: string): string {
   return TIPOS_CARGA.find((t) => t.value === tipoCarga)?.placeholder ?? "Especificá el tipo de carga";
 }
+
+/**
+ * Título armado para una solicitud directa a un transportista cuando la
+ * empresa no escribe uno: "Mercadería general: Rosario → Córdoba".
+ */
+export function tituloAutomatico(tipoCarga: string, origen: string, destino: string): string {
+  const corto = (lugar: string) => lugar.split(",")[0].trim();
+  const tramo = origen.trim() && destino.trim() ? `${corto(origen)} → ${corto(destino)}` : "";
+  const tipo = TIPO_CARGA_LABELS[tipoCarga] ?? (tipoCarga.trim() || "Carga");
+  return tramo ? `${tipo}: ${tramo}` : tipo;
+}

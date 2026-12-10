@@ -7,6 +7,7 @@ import {
   esDisponibilidadVigente,
   esEspacio,
   fechaISO,
+  horaValida,
   sumarDias,
   viajeConCoords,
 } from "@/lib/disponibilidad";
@@ -71,6 +72,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Hora de salida: opcional y solo con día fijo ("esta semana" no tiene hora).
+  const horaSalida = fecha ? horaValida(body.horaSalida) : null;
+  if (fecha && body.horaSalida && !horaSalida) {
+    return NextResponse.json({ error: "La hora de salida no es válida." }, { status: 400 });
+  }
+
   const salidaDesde = texto(body.salidaDesde, 120);
   const salidaDestino = texto(body.salidaDestino, 120);
   // Coordenadas solo si acompañan al texto: sin nombre no hay qué mostrar.
@@ -92,6 +99,7 @@ export async function POST(req: NextRequest) {
     // con registros viejos y para el badge.
     disponibleHoy: fecha ? fecha === hoyArgentina() : !!disponibleHoy,
     fecha: fecha ? new Date(`${fecha}T00:00:00Z`) : null,
+    horaSalida,
     espacio: esEspacio(body.espacio) ? body.espacio : null,
     espacioDetalle: texto(body.espacioDetalle, 80),
     salidaDesde,

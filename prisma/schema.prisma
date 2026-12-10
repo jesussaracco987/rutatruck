@@ -86,6 +86,9 @@ model DisponibilidadTransportista {
   /// vence al terminar ese día (hora Argentina); sin fecha rige la regla de
   /// 24 h / 7 días (ver lib/disponibilidad.ts).
   fecha           DateTime? @db.Date
+  /// Hora de salida "HH:MM" (hora Argentina), opcional y solo con fecha.
+  /// Informativa: no cambia cuándo vence la disponibilidad.
+  horaSalida      String?
   /// Lugar que le queda: "vacio" | "parcial" | "chico" (ver lib/disponibilidad.ts).
   espacio         String?
   /// Texto libre: "2 pallets", "una caja de 1 m³".

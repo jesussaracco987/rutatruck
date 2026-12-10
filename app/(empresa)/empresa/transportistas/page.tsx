@@ -36,6 +36,7 @@ export default async function TransportistasMapPage() {
       salidaDestinoLat: true,
       salidaDestinoLng: true,
       fecha: true,
+      horaSalida: true,
       espacio: true,
       espacioDetalle: true,
       actualizadoEn: true,
