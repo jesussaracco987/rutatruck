@@ -141,6 +141,12 @@ export async function crearPostulacion(
     return { ok: false, status: 404, error: "Carga no encontrada o no disponible" };
   }
 
+  // Una oferta directa no recibe postulaciones: su destinatario la acepta o
+  // la rechaza (responderOfertaPrivada), y nadie más la puede tomar.
+  if (carga.esPrivada) {
+    return { ok: false, status: 409, error: "Esta es una oferta directa: aceptala o rechazala desde la carga." };
+  }
+
   if (!transportista?.emailVerified) {
     return {
       ok: false,

@@ -73,6 +73,19 @@ export function etiquetaFecha(iso: string): string {
     .replace(",", "");
 }
 
+/** "HH:MM" válido (00:00–23:59), o null. */
+export function horaValida(v: unknown): string | null {
+  return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null;
+}
+
+/** "Hoy · sale 14:30 h", "Mañana", "sáb 8 nov · sale 6:00 h" o null si no tiene día fijo. */
+export function etiquetaCuando(d: { fecha: string | null; disponibleHoy: boolean; horaSalida?: string | null }): string | null {
+  const dia = d.fecha ? etiquetaFecha(d.fecha) : d.disponibleHoy ? "Hoy" : null;
+  if (!dia) return null;
+  const hora = horaValida(d.horaSalida);
+  return hora ? `${dia} · sale ${hora.replace(/^0(\d)/, "$1")} h` : dia;
+}
+
 /** Cuándo deja de verse, para el propio transportista. */
 export function textoVencimiento(disp: DispVigencia): string {
   const fecha = fechaISO(disp.fecha);

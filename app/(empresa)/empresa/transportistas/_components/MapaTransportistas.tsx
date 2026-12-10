@@ -6,7 +6,11 @@ import RatingChip from "@/app/_components/RatingChip";
 import BadgeVerificado from "@/app/_components/BadgeVerificado";
 import { VEHICULO_META, getVehiculoLabel } from "@/lib/vehiculos";
 import { hoyArgentina } from "@/lib/chat-carga";
-import { ESPACIO_META, esEspacio, etiquetaFecha } from "@/lib/disponibilidad";
+import { ESPACIO_META, esEspacio, etiquetaCuando } from "@/lib/disponibilidad";
+import { TIPOS_CARGA, placeholderDetalleCarga, tituloAutomatico as armarTitulo } from "@/lib/tipos-carga";
+import LocationAutocomplete, {
+  type LocationSelection,
+} from "@/app/(empresa)/empresa/cargas/nueva/_components/LocationAutocomplete";
 
 const TOKEN = process.env.NEXT_PUBLIC_MAPBOX_TOKEN ?? "";
 
@@ -33,6 +37,8 @@ export type TransportistaDisp = {
   salidaDestinoLng: number | null;
   /** "YYYY-MM-DD" o null (sin día fijo: disponible en la semana). */
   fecha: string | null;
+  /** "HH:MM" o null. */
+  horaSalida: string | null;
   espacio: string | null;
   espacioDetalle: string | null;
   /** Km entre la zona de la empresa y la línea del viaje (null sin viaje o sin zona). */
@@ -56,10 +62,9 @@ function tieneViaje(t: TransportistaDisp): t is TransportistaDisp & {
   return t.salidaDesdeLat != null && t.salidaDesdeLng != null && t.salidaDestinoLat != null && t.salidaDestinoLng != null;
 }
 
-/** "Hoy", "Mañana", "sáb 8 nov" o null si no tiene día fijo. */
+/** "Hoy", "Mañana · sale 6 h", "sáb 8 nov" o null si no tiene día fijo. */
 function cuandoLabel(t: TransportistaDisp): string | null {
-  if (t.fecha) return etiquetaFecha(t.fecha);
-  return t.disponibleHoy ? "Hoy" : null;
+  return etiquetaCuando(t);
 }
 
 /** Nombre corto de una localidad: "Rosario, Santa Fe" → "Rosario". */
@@ -88,13 +93,19 @@ function formatRelative(isoDate: string) {
 
 type SolicitudForm = {
   titulo: string;
-  origen: string;
-  destino: string;
   tipoCarga: string;
+  tipoCargaDetalle: string;
   fechaCarga: string;
   presupuesto: string;
   descripcion: string;
 };
+
+/** "mismo": la carga va en el recorrido anunciado; "otro": tramo distinto (punto intermedio, etc.). */
+type ModoTramo = "mismo" | "otro";
+
+function lugarInicial(label: string | null, lat: number | null, lng: number | null): LocationSelection | null {
+  return label && lat != null && lng != null ? { label, lat, lng } : null;
+}
 
 function DetailPanel({
   t,
@@ -115,12 +126,23 @@ function DetailPanel({
   const [isPending, startTransition] = useTransition();
   // Hoy en Argentina: con toISOString, después de las 21 h ya sería mañana.
   const today = hoyArgentina();
+  // Con viaje anunciado, la solicitud arranca con ese recorrido y ese día: en
+  // el caso común la empresa solo elige qué carga es y envía.
+  const viajeOrigen = lugarInicial(t.salidaDesde, t.salidaDesdeLat, t.salidaDesdeLng);
+  const viajeDestino = lugarInicial(t.salidaDestino, t.salidaDestinoLat, t.salidaDestinoLng);
+  const tieneRecorrido = !!(t.salidaDesde && t.salidaDestino);
+  const [modo, setModo] = useState<ModoTramo>(tieneRecorrido ? "mismo" : "otro");
+  const [origen, setOrigen] = useState(tieneRecorrido ? t.salidaDesde! : t.zona);
+  const [origenLoc, setOrigenLoc] = useState<LocationSelection | null>(
+    tieneRecorrido ? viajeOrigen : { label: t.zona, lat: t.lat, lng: t.lng },
+  );
+  const [destino, setDestino] = useState(tieneRecorrido ? t.salidaDestino! : "");
+  const [destinoLoc, setDestinoLoc] = useState<LocationSelection | null>(tieneRecorrido ? viajeDestino : null);
   const [form, setForm] = useState<SolicitudForm>({
     titulo: "",
-    origen: "",
-    destino: "",
     tipoCarga: "",
-    fechaCarga: today,
+    tipoCargaDetalle: "",
+    fechaCarga: t.fecha && t.fecha >= today ? t.fecha : today,
     presupuesto: "",
     descripcion: "",
   });
@@ -138,8 +160,19 @@ function DetailPanel({
 
   function handleSolicitar() {
     setFormError("");
-    if (!form.titulo || !form.origen || !form.destino || !form.tipoCarga || !form.fechaCarga) {
-      setFormError("Completá los campos obligatorios.");
+    const mismo = modo === "mismo" && tieneRecorrido;
+    const o = mismo ? { label: t.salidaDesde!, loc: viajeOrigen } : { label: origen.trim(), loc: origenLoc };
+    const d = mismo ? { label: t.salidaDestino!, loc: viajeDestino } : { label: destino.trim(), loc: destinoLoc };
+    if (!form.tipoCarga) {
+      setFormError("Elegí qué tipo de carga es.");
+      return;
+    }
+    if (!o.label || !d.label) {
+      setFormError("Completá desde dónde y hasta dónde va la carga.");
+      return;
+    }
+    if (!form.fechaCarga) {
+      setFormError("Elegí la fecha.");
       return;
     }
     startTransition(async () => {
@@ -148,10 +181,15 @@ function DetailPanel({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            titulo: form.titulo,
-            origen: form.origen,
-            destino: form.destino,
+            titulo: form.titulo.trim() || null,
+            origen: o.label,
+            origenLat: o.loc?.lat ?? null,
+            origenLng: o.loc?.lng ?? null,
+            destino: d.label,
+            destinoLat: d.loc?.lat ?? null,
+            destinoLng: d.loc?.lng ?? null,
             tipoCarga: form.tipoCarga,
+            tipoCargaDetalle: form.tipoCargaDetalle.trim() || null,
             fechaCarga: form.fechaCarga,
             presupuesto: form.presupuesto ? Number(form.presupuesto) : null,
             descripcion: form.descripcion || null,
@@ -169,6 +207,14 @@ function DetailPanel({
       }
     });
   }
+
+  const tituloAutomatico = form.tipoCarga
+    ? `Si lo dejás vacío: "${
+        modo === "mismo" && tieneRecorrido
+          ? armarTitulo(form.tipoCarga, t.salidaDesde!, t.salidaDestino!)
+          : armarTitulo(form.tipoCarga, origen, destino)
+      }"`
+    : "Si lo dejás vacío, se arma solo";
 
   const cuando = cuandoLabel(t);
   const espacio = esEspacio(t.espacio) ? ESPACIO_META[t.espacio] : null;
@@ -224,61 +270,124 @@ function DetailPanel({
           )}
 
           <div className="flex flex-col gap-3">
+            {/* Recorrido */}
             <div>
-              <label className="block text-xs font-semibold mb-1" style={{ color: "#374151" }}>
-                Título *
-              </label>
-              <input
-                name="titulo"
-                value={form.titulo}
-                onChange={handleFormChange}
-                placeholder="Ej: Traslado de mercadería a Buenos Aires"
-                className="w-full border rounded-lg px-3 py-2 text-sm"
-                style={{ borderColor: "#D1D5DB", color: "#111827" }}
-              />
+              <p className="block text-xs font-semibold mb-1.5" style={{ color: "#374151" }}>
+                Recorrido
+              </p>
+              {tieneRecorrido && (
+                <div className="grid grid-cols-2 gap-2 mb-2">
+                  {([
+                    { v: "mismo", label: "Mismo recorrido", ayuda: `${corto(t.salidaDesde)} → ${corto(t.salidaDestino)}` },
+                    { v: "otro", label: "Otro tramo", ayuda: "Punto intermedio u otro lugar" },
+                  ] as { v: ModoTramo; label: string; ayuda: string }[]).map((op) => {
+                    const sel = modo === op.v;
+                    return (
+                      <button
+                        key={op.v}
+                        type="button"
+                        onClick={() => setModo(op.v)}
+                        aria-pressed={sel}
+                        className="flex flex-col items-start gap-0.5 px-3 py-2.5 rounded-xl border text-left transition-all min-w-0"
+                        style={{
+                          backgroundColor: sel ? "var(--primary-10)" : "#FFFFFF",
+                          borderColor: sel ? "var(--primary)" : "#E2E8E8",
+                        }}
+                      >
+                        <span className="text-sm font-bold" style={{ color: sel ? "var(--primary)" : "#111827" }}>
+                          {op.label}
+                        </span>
+                        <span className="text-[11px] leading-tight truncate max-w-full" style={{ color: "#6B7280" }}>
+                          {op.ayuda}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {modo === "mismo" && tieneRecorrido ? (
+                <div className="rounded-xl border px-3 py-2.5" style={{ backgroundColor: "#FFF7ED", borderColor: "#FED7AA" }}>
+                  <p className="text-sm font-bold" style={{ color: "#92400E" }}>
+                    {t.salidaDesde} → {t.salidaDestino}
+                  </p>
+                  <p className="text-xs mt-0.5" style={{ color: "#B45309" }}>
+                    La carga va en el mismo viaje que anunció el transportista.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  <div>
+                    <label htmlFor="solicitud-origen" className="block text-xs font-semibold mb-1" style={{ color: "#6B7280" }}>
+                      Desde *
+                    </label>
+                    <LocationAutocomplete
+                      id="solicitud-origen"
+                      name="origen"
+                      placeholder="Ej: Rosario, Santa Fe"
+                      inputClass="w-full border rounded-lg px-3 py-2 text-sm"
+                      inputStyle={{ borderColor: "#D1D5DB", color: "#111827" }}
+                      initialValue={origen}
+                      onValueChange={(v) => { setOrigen(v); setOrigenLoc(null); }}
+                      onLocationSelect={(l) => { setOrigen(l.label); setOrigenLoc(l); }}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="solicitud-destino" className="block text-xs font-semibold mb-1" style={{ color: "#6B7280" }}>
+                      Hasta *
+                    </label>
+                    <LocationAutocomplete
+                      id="solicitud-destino"
+                      name="destino"
+                      placeholder="Ej: Córdoba"
+                      inputClass="w-full border rounded-lg px-3 py-2 text-sm"
+                      inputStyle={{ borderColor: "#D1D5DB", color: "#111827" }}
+                      initialValue={destino}
+                      onValueChange={(v) => { setDestino(v); setDestinoLoc(null); }}
+                      onLocationSelect={(l) => { setDestino(l.label); setDestinoLoc(l); }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
-              <div>
-                <label className="block text-xs font-semibold mb-1" style={{ color: "#374151" }}>
-                  Origen *
-                </label>
-                <input
-                  name="origen"
-                  value={form.origen}
-                  onChange={handleFormChange}
-                  placeholder="Ciudad/Provincia"
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  style={{ borderColor: "#D1D5DB", color: "#111827" }}
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold mb-1" style={{ color: "#374151" }}>
-                  Destino *
-                </label>
-                <input
-                  name="destino"
-                  value={form.destino}
-                  onChange={handleFormChange}
-                  placeholder="Ciudad/Provincia"
-                  className="w-full border rounded-lg px-3 py-2 text-sm"
-                  style={{ borderColor: "#D1D5DB", color: "#111827" }}
-                />
-              </div>
-            </div>
-
+            {/* Tipo de carga */}
             <div>
-              <label className="block text-xs font-semibold mb-1" style={{ color: "#374151" }}>
-                Tipo de carga *
-              </label>
-              <input
-                name="tipoCarga"
-                value={form.tipoCarga}
-                onChange={handleFormChange}
-                placeholder="Ej: Pallets, mudanza, maquinaria..."
-                className="w-full border rounded-lg px-3 py-2 text-sm"
-                style={{ borderColor: "#D1D5DB", color: "#111827" }}
-              />
+              <p className="block text-xs font-semibold mb-1.5" style={{ color: "#374151" }}>
+                ¿Qué tenés que mandar? *
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {TIPOS_CARGA.map((tc) => {
+                  const sel = form.tipoCarga === tc.value;
+                  return (
+                    <button
+                      key={tc.value}
+                      type="button"
+                      onClick={() => setForm((prev) => ({ ...prev, tipoCarga: tc.value }))}
+                      aria-pressed={sel}
+                      className="px-3 py-1.5 rounded-full border text-xs font-semibold transition-all"
+                      style={{
+                        backgroundColor: sel ? "var(--primary)" : "#FFFFFF",
+                        borderColor: sel ? "var(--primary)" : "#E2E8E8",
+                        color: sel ? "#FFFFFF" : "#374151",
+                      }}
+                    >
+                      {tc.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {form.tipoCarga && (
+                <input
+                  name="tipoCargaDetalle"
+                  value={form.tipoCargaDetalle}
+                  onChange={handleFormChange}
+                  maxLength={120}
+                  placeholder={`${placeholderDetalleCarga(form.tipoCarga)} (opcional)`}
+                  className="w-full border rounded-lg px-3 py-2 text-sm mt-2"
+                  style={{ borderColor: "#D1D5DB", color: "#111827" }}
+                />
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -310,6 +419,21 @@ function DetailPanel({
                   style={{ borderColor: "#D1D5DB", color: "#111827" }}
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold mb-1" style={{ color: "#374151" }}>
+                Título <span className="font-normal" style={{ color: "#9CA3AF" }}>(opcional)</span>
+              </label>
+              <input
+                name="titulo"
+                value={form.titulo}
+                onChange={handleFormChange}
+                maxLength={120}
+                placeholder={tituloAutomatico}
+                className="w-full border rounded-lg px-3 py-2 text-sm"
+                style={{ borderColor: "#D1D5DB", color: "#111827" }}
+              />
             </div>
 
             <div>

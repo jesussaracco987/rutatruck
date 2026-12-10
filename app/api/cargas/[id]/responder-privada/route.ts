@@ -25,6 +25,11 @@ export async function POST(
     return NextResponse.json({ error: "Body inválido" }, { status: 400 });
   }
 
+  // Sin validar, cualquier valor que no sea "rechazar" terminaría aceptando.
+  if (body?.accion !== "aceptar" && body?.accion !== "rechazar") {
+    return NextResponse.json({ error: "Acción inválida" }, { status: 400 });
+  }
+
   const result = await responderOfertaPrivada(cargaId, session.userId, body.accion);
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: result.status });

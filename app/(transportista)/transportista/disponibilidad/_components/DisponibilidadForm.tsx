@@ -108,6 +108,8 @@ type Disponibilidad = {
   salidaDestinoLng: number | null;
   /** "YYYY-MM-DD" o null. */
   fecha: string | null;
+  /** "HH:MM" o null. */
+  horaSalida: string | null;
   espacio: string | null;
   espacioDetalle: string | null;
   activo: boolean;
@@ -158,6 +160,7 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
     fechaGuardada && fechaGuardada > sumarDias(hoyArgentina(), 1) ? fechaGuardada : sumarDias(hoyArgentina(), 2),
   );
 
+  const [horaSalida, setHoraSalida] = useState(inicial?.horaSalida ?? "");
   const [espacio, setEspacio] = useState<Espacio | null>(
     esEspacio(inicial?.espacio) ? (inicial!.espacio as Espacio) : null,
   );
@@ -234,6 +237,7 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
           voyAPuerto,
           disponibleHoy: cuando === "hoy",
           fecha,
+          horaSalida: fecha && horaSalida ? horaSalida : null,
           espacio,
           espacioDetalle: espacio && espacio !== "vacio" ? espacioDetalle.trim() || null : null,
           salidaDesde: origen?.label ?? null,
@@ -410,6 +414,31 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
             className="mt-2"
             style={inputStyle}
           />
+        )}
+        {cuando !== "semana" && (
+          <div className="mt-2 flex items-center gap-2">
+            <label htmlFor="hora-salida" className="text-sm font-semibold flex-shrink-0" style={{ color: "#374151" }}>
+              Hora de salida <span className="font-normal" style={{ color: "#9CA3AF" }}>(opcional)</span>
+            </label>
+            <input
+              id="hora-salida"
+              type="time"
+              value={horaSalida}
+              onChange={(e) => setHoraSalida(e.target.value)}
+              style={{ ...inputStyle, width: "auto", flex: 1, minWidth: 0 }}
+            />
+            {horaSalida && (
+              <button
+                type="button"
+                onClick={() => setHoraSalida("")}
+                className="text-xs font-semibold px-2 py-1"
+                style={{ color: "#6B7280" }}
+                aria-label="Quitar hora de salida"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         )}
         <p className="text-xs mt-2" style={{ color: "#6B7280" }}>
           {textoCuando}

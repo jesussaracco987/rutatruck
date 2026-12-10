@@ -254,7 +254,12 @@ export async function crearOfertaPrivada(
     titulo: string;
     origen: string;
     destino: string;
+    origenLat?: number | null;
+    origenLng?: number | null;
+    destinoLat?: number | null;
+    destinoLng?: number | null;
     tipoCarga: string;
+    tipoCargaDetalle?: string | null;
     fechaCarga: Date;
     presupuesto: number | null;
     descripcion: string | null;
@@ -276,7 +281,11 @@ export async function crearOfertaPrivada(
     titulo: input.titulo,
     origen: input.origen,
     destino: input.destino,
+    // Coordenadas solo de a pares: una sola no sirve para el mapa.
+    ...(input.origenLat != null && input.origenLng != null && { origenLat: input.origenLat, origenLng: input.origenLng }),
+    ...(input.destinoLat != null && input.destinoLng != null && { destinoLat: input.destinoLat, destinoLng: input.destinoLng }),
     tipoCarga: input.tipoCarga,
+    tipoCargaDetalle: input.tipoCargaDetalle ?? null,
     fechaCarga: input.fechaCarga,
     presupuesto: input.presupuesto,
     descripcion: input.descripcion,

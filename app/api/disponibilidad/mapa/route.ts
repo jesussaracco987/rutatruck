@@ -32,6 +32,7 @@ export async function GET() {
       salidaDestinoLat: true,
       salidaDestinoLng: true,
       fecha: true,
+      horaSalida: true,
       espacio: true,
       espacioDetalle: true,
       actualizadoEn: true,
