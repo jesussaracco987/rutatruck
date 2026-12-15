@@ -514,3 +514,19 @@ export async function findCargasAsignadasVencidasDeTransportista(transportistaId
     orderBy: { fechaCarga: "asc" },
   });
 }
+
+export async function findCargaEnConfirmacionDeEmpresa(cargaId: number, empresaId: string) {
+  return db.carga.findFirst({
+    where: { id: cargaId, empresaId, estado: "EN_CONFIRMACION" },
+    select: { id: true, titulo: true, transportistaAsignadoId: true },
+  });
+}
+
+/** Pasa a FINALIZADA solo si sigue EN_CONFIRMACION: dos clics no confirman dos veces. */
+export async function finalizarCargaEnConfirmacion(cargaId: number): Promise<boolean> {
+  const { count } = await db.carga.updateMany({
+    where: { id: cargaId, estado: "EN_CONFIRMACION" },
+    data: { estado: "FINALIZADA", finalizadaEn: new Date() },
+  });
+  return count > 0;
+}

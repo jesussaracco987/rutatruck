@@ -48,3 +48,14 @@ export function formatFechaHoraArgentina(fecha: Date | string): string {
     timeStyle: "short",
   });
 }
+
+/** "HH:MM" válido (00:00–23:59), o null. */
+export function horaHHMM(v: unknown): string | null {
+  return typeof v === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(v) ? v : null;
+}
+
+/** "08:30" → "8:30 h". Para horas sueltas sin fecha (hora de carga, hora propuesta). */
+export function formatHora(hora: string | null | undefined): string | null {
+  const h = horaHHMM(hora);
+  return h ? `${h.replace(/^0(\d)/, "$1")} h` : null;
+}

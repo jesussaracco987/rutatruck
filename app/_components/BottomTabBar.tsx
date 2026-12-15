@@ -11,9 +11,11 @@ import {
   useAccionesPendientes,
 } from "./EventsProvider";
 
-type Tab = {
+export type Tab = {
   href: string;
   label: string;
+  /** Texto en la barra lateral de escritorio, donde entra completo. */
+  largo?: string;
   showNotif?: boolean;
   showPriv?: boolean;
   showPerfilAlerta?: boolean;
@@ -27,11 +29,12 @@ const conversacionesIcon = (active: boolean) => (
   </svg>
 );
 
-const TABS: Record<"transportista" | "empresa", Tab[]> = {
+export const TABS: Record<"transportista" | "empresa", Tab[]> = {
   transportista: [
     {
       href: "/transportista/dashboard",
       label: "Perfil",
+      largo: "Inicio",
       showPerfilAlerta: true,
       icon: (active) => (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -52,6 +55,7 @@ const TABS: Record<"transportista" | "empresa", Tab[]> = {
     {
       href: "/transportista/postulaciones",
       label: "Postulac.",
+      largo: "Postulaciones",
       showNotif: true,
       icon: (active) => (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -62,6 +66,7 @@ const TABS: Record<"transportista" | "empresa", Tab[]> = {
     {
       href: "/transportista/disponibilidad",
       label: "Disponible",
+      largo: "Estoy disponible",
       icon: (active) => (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={active ? 2.25 : 1.75} d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
@@ -72,6 +77,7 @@ const TABS: Record<"transportista" | "empresa", Tab[]> = {
     {
       href: "/transportista/conversaciones",
       label: "Conversac.",
+      largo: "Conversaciones",
       showMensajes: true,
       icon: conversacionesIcon,
     },
@@ -80,6 +86,7 @@ const TABS: Record<"transportista" | "empresa", Tab[]> = {
     {
       href: "/empresa/dashboard",
       label: "Perfil",
+      largo: "Inicio",
       showPerfilAlerta: true,
       icon: (active) => (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -100,6 +107,7 @@ const TABS: Record<"transportista" | "empresa", Tab[]> = {
     {
       href: "/empresa/cargas/nueva",
       label: "Publicar",
+      largo: "Publicar carga",
       icon: (active) => (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={active ? 2.25 : 1.75} d="M12 4v16m8-8H4" />
@@ -109,6 +117,7 @@ const TABS: Record<"transportista" | "empresa", Tab[]> = {
     {
       href: "/empresa/transportistas",
       label: "Transp.",
+      largo: "Transportistas",
       icon: (active) => (
         <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={active ? 2.25 : 1.75} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
@@ -118,13 +127,14 @@ const TABS: Record<"transportista" | "empresa", Tab[]> = {
     {
       href: "/empresa/conversaciones",
       label: "Conversac.",
+      largo: "Conversaciones",
       showMensajes: true,
       icon: conversacionesIcon,
     },
   ],
 };
 
-function tabIsActive(tabHref: string, pathname: string): boolean {
+export function tabIsActive(tabHref: string, pathname: string): boolean {
   if (pathname === tabHref) return true;
   if (tabHref.endsWith("/nueva")) return pathname.startsWith(tabHref);
   if (tabHref.endsWith("/cargas")) {
@@ -133,13 +143,45 @@ function tabIsActive(tabHref: string, pathname: string): boolean {
   return pathname.startsWith(tabHref + "/");
 }
 
-export function BottomTabBar({ role }: { role: "transportista" | "empresa" }) {
-  const pathname = usePathname();
+/** Contadores y puntos de aviso de una pestaña (los mismos en celular y escritorio). */
+export function TabBadges({ tab }: { tab: Tab }) {
   const notifCount = useNotifCount();
   const privCount = usePrivCount();
   const perfilIncompleto = usePerfilIncompleto();
   const mensajesNoLeidos = useMensajesNoLeidos();
   const accionesPendientes = useAccionesPendientes();
+  return (
+    <>
+      {tab.showNotif && notifCount > 0 && (
+        <span className="absolute -top-1 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white leading-none">
+          {notifCount > 9 ? "9+" : notifCount}
+        </span>
+      )}
+      {tab.showNotif && notifCount === 0 && accionesPendientes > 0 && (
+        <span className="absolute -top-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-orange-500" />
+      )}
+      {tab.showPriv && privCount > 0 && (
+        <span className="absolute -top-1 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white leading-none">
+          {privCount > 9 ? "9+" : privCount}
+        </span>
+      )}
+      {tab.showMensajes && mensajesNoLeidos > 0 && (
+        <span className="absolute -top-1 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white leading-none">
+          {mensajesNoLeidos > 9 ? "9+" : mensajesNoLeidos}
+        </span>
+      )}
+      {tab.showPerfilAlerta && perfilIncompleto && (
+        <span
+          className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2"
+          style={{ backgroundColor: "#F97316", borderColor: "#FFFFFF" }}
+        />
+      )}
+    </>
+  );
+}
+
+export function BottomTabBar({ role }: { role: "transportista" | "empresa" }) {
+  const pathname = usePathname();
 
   return (
     <nav
@@ -158,30 +200,7 @@ export function BottomTabBar({ role }: { role: "transportista" | "empresa" }) {
           >
             <span className="relative">
               {tab.icon(active)}
-              {tab.showNotif && notifCount > 0 && (
-                <span className="absolute -top-1 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white leading-none">
-                  {notifCount > 9 ? "9+" : notifCount}
-                </span>
-              )}
-              {tab.showNotif && notifCount === 0 && accionesPendientes > 0 && (
-                <span className="absolute -top-1 -right-1.5 h-2.5 w-2.5 rounded-full bg-orange-500" />
-              )}
-              {tab.showPriv && privCount > 0 && (
-                <span className="absolute -top-1 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white leading-none">
-                  {privCount > 9 ? "9+" : privCount}
-                </span>
-              )}
-              {tab.showMensajes && mensajesNoLeidos > 0 && (
-                <span className="absolute -top-1 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-red-500 text-[9px] font-bold text-white leading-none">
-                  {mensajesNoLeidos > 9 ? "9+" : mensajesNoLeidos}
-                </span>
-              )}
-              {tab.showPerfilAlerta && perfilIncompleto && (
-                <span
-                  className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2"
-                  style={{ backgroundColor: "#F97316", borderColor: "#FFFFFF" }}
-                />
-              )}
+              <TabBadges tab={tab} />
             </span>
             <span className="text-[10px] font-semibold leading-none">
               {tab.label}

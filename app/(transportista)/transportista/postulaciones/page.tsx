@@ -1,4 +1,5 @@
 import { formatFechaDia } from "@/lib/fechas";
+import { formatPrecioOferta } from "@/lib/precio";
 import Link from "next/link";
 import { verifySession } from "@/lib/dal";
 import { db } from "@/lib/db";
@@ -94,6 +95,8 @@ export default async function MisPostulacionesPage({
           destino: true,
           fechaCarga: true,
           tipoCarga: true,
+          peso: true,
+          pesoUnidad: true,
           presupuesto: true,
           estado: true,
         },
@@ -263,7 +266,7 @@ export default async function MisPostulacionesPage({
                             <>
                               <span className="text-xs" style={{ color: "#9CA3AF" }}>·</span>
                               <span className="text-xs font-semibold" style={{ color: "#0369A1" }}>
-                                Mi oferta: ${p.precioOfrecido.toLocaleString("es-AR")}/tn
+                                Mi oferta: {formatPrecioOferta(p.precioOfrecido, p.carga)}
                               </span>
                             </>
                           )}

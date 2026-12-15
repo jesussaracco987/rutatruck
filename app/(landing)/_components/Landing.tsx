@@ -15,6 +15,8 @@ export type LandingVariant = "empresa" | "transportista";
 type Item = { titulo: string; detalle: string };
 
 type Copy = {
+  /** Frase con las palabras que se buscan ("fletes", "cargas para camiones"). Va dentro del h1, arriba del título. */
+  etiqueta: string;
   titulo: string;
   bajada: string;
   cta: string;
@@ -26,10 +28,15 @@ type Copy = {
   gratisDetalle: string;
   preguntas: { pregunta: string; respuesta: string }[];
   otra: { texto: string; link: string; href: string };
+  /** Bloque de texto corrido para buscadores y asistentes de IA: qué es y dónde funciona. */
+  sobre: { titulo: string; parrafos: string[] };
+  /** Datos del servicio para el JSON-LD. */
+  servicio: { nombre: string; descripcion: string; publico: string; tipo: string };
 };
 
 const COPY: Record<LandingVariant, Copy> = {
   empresa: {
+    etiqueta: "Fletes y envíos de cargas en toda Argentina",
     titulo: "Contá qué necesitás mover y conseguí quién lo lleve",
     bajada:
       "Escribilo o mandá un audio, como si fuera un mensaje. Armamos la carga por vos y los transportistas de la zona se postulan.",
@@ -73,6 +80,21 @@ const COPY: Record<LandingVariant, Copy> = {
     gratisDetalle: "Publicá todas las cargas que necesites sin pagar nada.",
     preguntas: [
       {
+        pregunta: "¿Qué es ClickCargo?",
+        respuesta:
+          "Es una plataforma argentina para conseguir flete. Publicás lo que necesitás enviar, transportistas, fleteros y comisionistas de la zona se postulan con su precio, y vos elegís con quién coordinar por chat.",
+      },
+      {
+        pregunta: "¿Cuánto cuesta un flete?",
+        respuesta:
+          "Lo arreglás con el transportista. Al publicar podés poner un presupuesto o dejarlo a acordar, y cada uno se postula con su precio. Comparás ofertas, reputación y elegís.",
+      },
+      {
+        pregunta: "¿Cómo sé si el transportista es confiable?",
+        respuesta:
+          "Antes de elegir ves sus calificaciones, los viajes que hizo en la app y desde cuándo tiene cuenta. Al terminar el viaje, el transportista marca la carga como entregada y vos confirmás la entrega o abrís un reclamo.",
+      },
+      {
         pregunta: "¿Tengo que registrarme antes?",
         respuesta:
           "No. Contás la carga, marcás los puntos en el mapa y te mandamos un código al email. Con eso se crea tu cuenta para que veas las postulaciones.",
@@ -112,8 +134,23 @@ const COPY: Record<LandingVariant, Copy> = {
       link: "Mirá ClickCargo para transportistas",
       href: "/para-transportistas",
     },
+    sobre: {
+      titulo: "Fletes, mudanzas y transporte de cargas en todo el país",
+      parrafos: [
+        "ClickCargo conecta a quien necesita enviar algo con transportistas de toda Argentina: fleteros con utilitario, camionetas, chasis, semirremolques y flotas de camiones. Sirve para un flete chico dentro de la ciudad, una mudanza a otra provincia, mercadería en pallets, materiales de obra, maquinaria, cargas refrigeradas o cereal.",
+        "También funciona para envíos de paquetería y encomiendas: muchos comisionistas anuncian el viaje que ya van a hacer y el lugar libre que les queda, y les avisamos cuando tu envío les queda de paso. Así conseguís flete en Buenos Aires, Córdoba, Santa Fe, Mendoza, Tucumán o cualquier otra provincia.",
+      ],
+    },
+    servicio: {
+      nombre: "Publicación de cargas y fletes en Argentina",
+      descripcion:
+        "Publicá una carga o un flete y recibí postulaciones de transportistas, fleteros y comisionistas de la zona. Elegís por reputación y precio, y coordinás por chat.",
+      publico: "Personas y comercios que necesitan enviar una carga",
+      tipo: "Intermediación de fletes y transporte de cargas",
+    },
   },
   transportista: {
+    etiqueta: "Cargas para camiones, fleteros y comisionistas",
     titulo: "Cargas cerca tuyo, para no volver vacío",
     bajada:
       "Mudanzas, pallets, materiales, maquinaria o cereal: mirá las cargas de tu zona, postulate desde el celular y arreglá directo con el cliente por chat.",
@@ -157,6 +194,21 @@ const COPY: Record<LandingVariant, Copy> = {
     gratisDetalle: "Postulate a todas las cargas que quieras, sin comisión.",
     preguntas: [
       {
+        pregunta: "¿Qué es ClickCargo?",
+        respuesta:
+          "Es una plataforma argentina para conseguir cargas. Quien necesita enviar algo publica la carga, te llega el aviso si está en tu zona o te queda de paso, y te postulás con tu precio desde el celular.",
+      },
+      {
+        pregunta: "¿Cómo consigo cargas de retorno para no volver vacío?",
+        respuesta:
+          "Anunciá tu viaje de vuelta con la fecha y el lugar libre que tenés. Cuando alguien publica una carga que te queda de paso, te avisamos, y quienes tienen cargas te ven disponible en el mapa.",
+      },
+      {
+        pregunta: "¿Cómo se cobra el viaje?",
+        respuesta:
+          "El precio lo proponés vos al postularte y lo podés actualizar mientras el cliente decide. El pago del flete lo arreglás directo con el cliente.",
+      },
+      {
         pregunta: "¿Sirve si tengo un solo vehículo?",
         respuesta:
           "Sí. Al registrarte elegís si trabajás con un vehículo o con una flota de dos o más. Hay cargas para utilitarios y camionetas, no solo para camiones.",
@@ -186,6 +238,20 @@ const COPY: Record<LandingVariant, Copy> = {
       texto: "¿Necesitás enviar una carga?",
       link: "Mirá cómo enviar con ClickCargo",
       href: "/enviar",
+    },
+    sobre: {
+      titulo: "Bolsa de cargas para transportistas en toda Argentina",
+      parrafos: [
+        "ClickCargo es una bolsa de cargas online para camioneros, fleteros, comisionistas y flotas. Ves las cargas publicadas en el mapa, recibís avisos de las que salen cerca tuyo y te postulás con tu precio. El flete lo cobrás directo al cliente.",
+        "Hay cargas de todo tipo: mudanzas, pallets, paquetería, materiales de obra, maquinaria, refrigerados y cereal, con origen y destino en Buenos Aires, Córdoba, Santa Fe, Entre Ríos, Mendoza, el NOA, la Patagonia y el resto del país. Sirve con utilitario, camioneta, chasis, balancín o semirremolque.",
+      ],
+    },
+    servicio: {
+      nombre: "Cargas para transportistas en Argentina",
+      descripcion:
+        "Encontrá cargas y fletes cerca tuyo o de retorno, recibí avisos por zona y postulate con tu precio desde el celular.",
+      publico: "Transportistas, camioneros, fleteros, comisionistas y flotas",
+      tipo: "Bolsa de cargas para transportistas",
     },
   },
 };
@@ -282,7 +348,16 @@ export default async function Landing({ variant }: { variant: LandingVariant }) 
 
   return (
     <div className="flex-1 text-white" style={{ backgroundColor: FONDO }}>
-      <JsonLd />
+      <JsonLd
+        pagina={{
+          path: esEmpresa ? "/enviar" : "/para-transportistas",
+          nombre: copy.servicio.nombre,
+          descripcion: copy.servicio.descripcion,
+          publico: copy.servicio.publico,
+          tipoServicio: copy.servicio.tipo,
+          preguntas,
+        }}
+      />
       <header className="mx-auto max-w-5xl px-5 py-5 flex items-center justify-between">
         <Link href="/">
           <LogoClickCargo size={40} />
@@ -300,13 +375,12 @@ export default async function Landing({ variant }: { variant: LandingVariant }) 
         {/* Hero */}
         <section className="mx-auto max-w-5xl px-5 pt-6 pb-14 grid gap-10 lg:grid-cols-2 lg:items-center lg:pt-12">
           <div>
-            <p
-              className="text-xs font-bold uppercase tracking-widest mb-4"
-              style={{ color: VERDE }}
-            >
-              En todo el país
-            </p>
             <h1 className="text-4xl sm:text-5xl font-black leading-[1.08] tracking-tight text-balance">
+              {/* La etiqueta va dentro del h1: lleva las palabras que se buscan
+                  sin cambiar el título que se lee. */}
+              <span className="block text-xs font-bold uppercase tracking-widest mb-4 leading-normal" style={{ color: VERDE }}>
+                {copy.etiqueta}
+              </span>
               {copy.titulo}
             </h1>
             <p className="mt-5 text-base sm:text-lg leading-relaxed" style={{ color: "#D1D5DB" }}>
@@ -438,6 +512,18 @@ export default async function Landing({ variant }: { variant: LandingVariant }) 
                 </li>
               ))}
             </ul>
+          </div>
+        </section>
+
+        {/* Qué es y dónde funciona: texto corrido para buscadores y asistentes de IA */}
+        <section className="border-t" style={{ borderColor: "#12201F" }}>
+          <div className="mx-auto max-w-3xl px-5 py-14">
+            <h2 className="text-2xl sm:text-3xl font-black tracking-tight">{copy.sobre.titulo}</h2>
+            {copy.sobre.parrafos.map((p) => (
+              <p key={p} className="mt-4 text-sm sm:text-base leading-relaxed" style={{ color: "#9CA3AF" }}>
+                {p}
+              </p>
+            ))}
           </div>
         </section>
 

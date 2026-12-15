@@ -6,13 +6,30 @@ import { OG_IMAGE, absoluteUrl } from "@/lib/site";
 // congelado en el valor del último deploy.
 export const revalidate = 3600;
 
-const title = "Fletes y transporte de cargas en todo el país | ClickCargo";
+const title = "Fletes, mudanzas y envío de cargas en Argentina | ClickCargo";
 const description =
-  "¿Necesitás un flete? Publicá tu carga, recibí postulaciones de transportistas de la zona y coordiná por chat. Gratis durante el lanzamiento.";
+  "¿Necesitás un flete? Publicá tu carga, mudanza o envío y recibí ofertas de transportistas, fleteros y comisionistas de la zona. Elegí por reputación y coordiná por chat.";
 
 export const metadata: Metadata = {
   title,
   description,
+  keywords: [
+    "flete",
+    "fletes",
+    "conseguir flete",
+    "flete barato",
+    "fletes en Argentina",
+    "envío de cargas",
+    "transporte de cargas",
+    "mudanzas",
+    "flete de mudanza",
+    "enviar mercadería",
+    "envío de pallets",
+    "comisionistas",
+    "encomiendas",
+    "camión para cargas",
+    "cotizar flete",
+  ],
   alternates: { canonical: absoluteUrl("/enviar") },
   openGraph: {
     title,

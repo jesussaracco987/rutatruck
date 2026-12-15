@@ -1,5 +1,6 @@
 /**
- * Insignia de cuenta verificada. Hoy la única verificación activa es la del
+ * Insignia de email verificado. Dice "Email verificado" y no "Cuenta verificada":
+ * verificar un correo no es verificar al transportista. Hoy la única verificación es la del
  * email; cuando se sume la de DNI/documentación hay que cambiar el criterio
  * acá y en las queries que traen `emailVerified`.
  */
@@ -19,7 +20,7 @@ export default function BadgeVerificado({ verificado }: { verificado: boolean })
           clipRule="evenodd"
         />
       </svg>
-      Cuenta verificada
+      Email verificado
     </span>
   );
 }

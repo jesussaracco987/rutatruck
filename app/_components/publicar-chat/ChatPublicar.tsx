@@ -73,7 +73,13 @@ export default function ChatPublicar({
   cuenta,
   hrefFormulario = "/publicar",
   inicial,
+  mostrarModos = !cuenta && !inicial,
 }: {
+  /**
+   * Las dos pestañas "Contá tu envío" / "Completá el formulario" arriba del
+   * chat. En el panel no: ahí ya las pone la página (ModoPublicacion).
+   */
+  mostrarModos?: boolean;
   freeTier: boolean;
   precioPublicacion: number;
   /**
@@ -348,6 +354,22 @@ export default function ChatPublicar({
     <section aria-label="Publicar una carga" className="w-full rounded-2xl bg-white p-4 text-gray-900 shadow-xl sm:p-5">
       {paso === "chat" && (
         <div className="flex flex-col gap-3">
+          {mostrarModos && (
+            <nav aria-label="Cómo publicar" className="grid grid-cols-2 gap-1 rounded-xl p-1" style={{ backgroundColor: "#F3F4F6" }}>
+              <span aria-current="page" className="rounded-lg bg-white px-3 py-2 text-center shadow-sm">
+                <span className="block text-sm font-semibold">Contá tu envío</span>
+                <span className="block text-[11px] text-gray-500">Escribilo o mandá un audio</span>
+              </span>
+              <Link
+                href={hrefFormulario}
+                onClick={guardarParaFormulario}
+                className="rounded-lg px-3 py-2 text-center text-gray-700 transition-colors hover:bg-white/70"
+              >
+                <span className="block text-sm font-semibold">Completá el formulario</span>
+                <span className="block text-[11px] text-gray-500">Campo por campo</span>
+              </Link>
+            </nav>
+          )}
           <div>
             <h2 className="text-2xl font-black leading-tight">¿Qué necesitás mover?</h2>
             <p className="mt-1 text-sm text-gray-500">Contalo con tus palabras y armamos la carga por vos.</p>

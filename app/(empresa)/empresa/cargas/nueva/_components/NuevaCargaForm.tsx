@@ -6,7 +6,8 @@ import Link from "next/link";
 import LogoClickCargo from "@/app/_components/LogoClickCargo";
 import { enviarEvento } from "@/app/_components/Analytics";
 import LocationAutocomplete from "./LocationAutocomplete";
-import { TIPOS_CARGA, placeholderDetalleCarga } from "@/lib/tipos-carga";
+import { TIPOS_CARGA, TIPO_CARGA_LABELS, placeholderDetalleCarga } from "@/lib/tipos-carga";
+import { formatFechaDia, formatHora } from "@/lib/fechas";
 import { DRAFT_FORMULARIO_KEY } from "@/lib/chat-carga";
 
 const DRAFT_KEY = DRAFT_FORMULARIO_KEY;
@@ -32,6 +33,7 @@ type Fields = {
   presupuesto: string;
   fechaCarga: string;
   fechaCupo: string;
+  horaCarga: string;
   preferenciaCamion: string;
   descripcion: string;
   contactoNombre: string;
@@ -55,6 +57,7 @@ function makeDefaults(c: ContactoDefecto): Fields {
     presupuesto: "",
     fechaCarga: "",
     fechaCupo: "",
+    horaCarga: "",
     preferenciaCamion: "",
     descripcion: "",
     contactoNombre: c.nombre,
@@ -102,6 +105,10 @@ export default function NuevaCargaForm({
     makeDefaults(contactoDefecto),
   );
   const [presupuestoAcordar, setPresupuestoAcordar] = useState(false);
+  // Paso de revisión: antes de publicar se ve un resumen de lo cargado, con
+  // "Cambiar" en cada dato. El formulario sigue montado (oculto) para no
+  // perder el estado de los buscadores de ubicación.
+  const [revisando, setRevisando] = useState(false);
   const today = new Date().toISOString().split("T")[0];
   const [draftLoaded, setDraftLoaded] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
@@ -162,12 +169,30 @@ export default function NuevaCargaForm({
     setHasDraft(false);
   }
 
-  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+  /** El submit del formulario (ya validado por el navegador) lleva al resumen, no publica. */
+  function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setEmailExistente(false);
     if (!fields.origen) { setError("Seleccioná el origen."); return; }
     if (!fields.destino) { setError("Seleccioná el destino."); return; }
+    setRevisando(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /** Vuelve al formulario y lleva el foco al campo a corregir. */
+  function cambiar(campo: string) {
+    setRevisando(false);
+    setTimeout(() => {
+      const el = document.getElementById(campo);
+      el?.scrollIntoView({ behavior: "smooth", block: "center" });
+      el?.focus();
+    }, 50);
+  }
+
+  async function publicar() {
+    setError(null);
+    setEmailExistente(false);
     setPending(true);
 
     const controller = new AbortController();
@@ -311,7 +336,109 @@ export default function NuevaCargaForm({
           </div>
         )}
 
-        <form onSubmit={handleSubmit} onFocus={alEmpezar} className="space-y-6">
+        {revisando && (() => {
+          const unidad = fields.pesoUnidad === "kg" ? "kg" : fields.pesoUnidad === "bulto" ? "bultos" : "tn";
+          const queSeLleva = [
+            TIPO_CARGA_LABELS[fields.tipoCarga] ?? fields.tipoCarga,
+            fields.tipoCargaDetalle,
+            fields.peso ? `${fields.peso} ${unidad}` : null,
+          ].filter(Boolean).join(" · ");
+          const camiones = fields.tipoCarga === "paqueteria" ? 1 : Math.max(1, parseInt(fields.cantidadCamiones) || 1);
+          const filas: { label: string; valor: string; campo: string }[] = [
+            { label: "Origen", valor: fields.origen, campo: "origen" },
+            { label: "Destino", valor: fields.destino, campo: "destino" },
+            {
+              label: "Fecha de carga",
+              valor: fields.fechaCarga
+                ? formatFechaDia(fields.fechaCarga) + (formatHora(fields.horaCarga) ? ` · ${formatHora(fields.horaCarga)}` : "")
+                : "—",
+              campo: "fechaCarga",
+            },
+            ...(fields.fechaCupo ? [{ label: "Fecha de entrega", valor: formatFechaDia(fields.fechaCupo), campo: "fechaCupo" }] : []),
+            { label: "Qué se lleva", valor: queSeLleva || "—", campo: "tipoCarga" },
+            ...(camiones > 1 ? [{ label: "Vehículos", valor: String(camiones), campo: "cantidadCamiones" }] : []),
+            {
+              label: "Presupuesto",
+              valor: presupuestoAcordar || !fields.presupuesto ? "A acordar" : `${Number(fields.presupuesto).toLocaleString("es-AR")}`,
+              campo: "presupuesto",
+            },
+            ...(fields.descripcion ? [{ label: "Descripción", valor: fields.descripcion, campo: "descripcion" }] : []),
+            { label: "Contacto", valor: [fields.contactoNombre, fields.contactoTelefono].filter(Boolean).join(" · "), campo: "contactoNombre" },
+          ];
+          return (
+            <section className="rounded-xl border p-6 space-y-4" style={{ backgroundColor: "#FFFFFF", borderColor: "var(--primary-20)" }}>
+              <div>
+                <h2 className="text-lg font-bold text-gray-900">Revisá tu carga antes de publicar</h2>
+                <p className="mt-1 text-sm" style={{ color: "#6B7280" }}>
+                  Así la van a ver los transportistas. Tocá &ldquo;Cambiar&rdquo; para corregir cualquier dato.
+                </p>
+              </div>
+              <dl className="divide-y" style={{ borderColor: "#E2E8E8" }}>
+                {filas.map((f) => (
+                  <div key={f.label} className="flex items-start justify-between gap-3 py-2.5" style={{ borderColor: "#E2E8E8" }}>
+                    <div className="min-w-0">
+                      <dt className="text-xs font-medium" style={{ color: "#6B7280" }}>{f.label}</dt>
+                      <dd className="text-sm font-medium text-gray-900 break-words">{f.valor}</dd>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => cambiar(f.campo)}
+                      className="flex-shrink-0 text-xs font-semibold underline underline-offset-2 cursor-pointer"
+                      style={{ color: "var(--primary)" }}
+                    >
+                      Cambiar
+                    </button>
+                  </div>
+                ))}
+              </dl>
+              {error && (
+                <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">
+                  {error}
+                  {emailExistente && (
+                    <>
+                      {". "}
+                      <Link href="/login" className="font-semibold underline">
+                        Ingresá con tu cuenta
+                      </Link>{" "}
+                      y entrá a Publicar carga: lo que completaste te va a estar esperando.
+                    </>
+                  )}
+                </p>
+              )}
+              {!freeTier && (
+                <p className="text-sm" style={{ color: "var(--primary)" }}>
+                  Al publicar vas a ir a Mercado Pago para abonar la publicación: <strong>${precioPublicacion.toLocaleString("es-AR")}</strong>.
+                </p>
+              )}
+              <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3">
+                <button
+                  type="button"
+                  onClick={() => setRevisando(false)}
+                  disabled={pending}
+                  className="text-sm font-semibold rounded-lg px-5 py-3 border cursor-pointer"
+                  style={{ borderColor: "#E2E8E8", color: "#374151" }}
+                >
+                  Volver a editar
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void publicar()}
+                  disabled={pending}
+                  className="font-semibold rounded-lg px-6 py-3 cursor-pointer disabled:opacity-60 text-sm"
+                  style={{ backgroundColor: "var(--primary)", color: "var(--text-white)" }}
+                >
+                  {pending
+                    ? "Publicando..."
+                    : freeTier
+                      ? invitado ? "Crear cuenta y publicar" : "Publicar carga"
+                      : "Ir al pago"}
+                </button>
+              </div>
+            </section>
+          );
+        })()}
+
+        <form onSubmit={handleSubmit} onFocus={alEmpezar} className={`space-y-6 ${revisando ? "hidden" : ""}`}>
           <div
             className="rounded-xl border p-6 space-y-4"
             style={{ backgroundColor: "#FFFFFF", borderColor: "#E2E8E8" }}
@@ -558,7 +685,7 @@ export default function NuevaCargaForm({
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label
                   htmlFor="fechaCarga"
@@ -582,6 +709,24 @@ export default function NuevaCargaForm({
                       fechaCupo: f.fechaCupo && f.fechaCupo < v ? "" : f.fechaCupo,
                     }));
                   }}
+                  className={inputClass}
+                  style={{ ...inputStyle, colorScheme: "light" }}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="horaCarga"
+                  className={labelClass}
+                  style={labelStyle}
+                >
+                  Hora de carga <span className="text-xs font-normal" style={{ color: "#9CA3AF" }}>(opcional)</span>
+                </label>
+                <input
+                  id="horaCarga"
+                  name="horaCarga"
+                  type="time"
+                  value={fields.horaCarga ?? ""}
+                  onChange={set("horaCarga")}
                   className={inputClass}
                   style={{ ...inputStyle, colorScheme: "light" }}
                 />
@@ -792,11 +937,7 @@ export default function NuevaCargaForm({
                 color: "var(--text-white)",
               }}
             >
-              {pending
-                ? "Procesando..."
-                : freeTier
-                  ? invitado ? "Crear cuenta y publicar →" : "Publicar carga →"
-                  : "Ir al pago →"}
+              Revisar y publicar →
             </button>
           </div>
         </form>

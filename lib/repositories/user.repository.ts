@@ -25,3 +25,8 @@ export async function linkPhoneSiFalta(userId: string, phone: string) {
     data: { phone },
   });
 }
+
+export async function findUserNombre(userId: string) {
+  const u = await db.user.findUnique({ where: { id: userId }, select: { name: true } });
+  return u?.name ?? null;
+}

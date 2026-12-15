@@ -134,7 +134,7 @@ export default function AceptarVariasPanel({
                 {p.rating !== null && (
                   <span className="text-xs" style={{ color: "#6B7280" }}>★ {p.rating.toFixed(1)}</span>
                 )}
-                {p.verificado && <span className="text-xs" style={{ color: "#15803D" }}>verificado</span>}
+                {p.verificado && <span className="text-xs" style={{ color: "#15803D" }}>email verificado</span>}
                 <span className="text-xs font-medium" style={{ color: "#0369A1" }}>
                   {p.camiones} {p.camiones === 1 ? "vehículo" : "vehículos"}
                 </span>

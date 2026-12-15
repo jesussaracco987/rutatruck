@@ -102,6 +102,7 @@ export default async function TransportistaConversacionPage({
           cuerpo: m.cuerpo,
           creadoEn: m.creadoEn.toISOString(),
           leidoEn: m.leidoEn ? m.leidoEn.toISOString() : null,
+          sistema: m.sistema,
         }))}
       />
     </div>

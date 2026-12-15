@@ -1,4 +1,4 @@
-import { formatFechaDia } from "@/lib/fechas";
+import { formatFechaDia, formatHora } from "@/lib/fechas";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { verifySession } from "@/lib/dal";
@@ -330,6 +330,7 @@ export default async function CargaPublicaPage({
               carga.volumen !== null ? ["Volumen", `${carga.volumen} m³`] : null,
               ["Presupuesto", carga.presupuesto !== null ? `$${carga.presupuesto.toLocaleString("es-AR")}` : "A acordar"],
               ["Fecha de carga", formatFechaDia(carga.fechaCarga)],
+              carga.horaCarga ? ["Hora de carga", formatHora(carga.horaCarga) ?? carga.horaCarga] : null,
               carga.fechaCupo
                 ? ["Fecha de entrega", formatFechaDia(carga.fechaCupo)]
                 : null,
@@ -410,7 +411,7 @@ export default async function CargaPublicaPage({
         )}
 
         {(puedeCompletar || puedeDisputa || esperandoConfirmacion) && (
-          <div className="space-y-3 mb-6">
+          <div id="cerrar-viaje" className="space-y-3 mb-6 scroll-mt-20">
             {esperandoConfirmacion && (
               <div className="bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
                 <p className="text-sm text-orange-700 font-medium">
@@ -541,7 +542,8 @@ export default async function CargaPublicaPage({
             contactoDefecto={{ email: user?.email ?? "", telefono: user?.phone ?? "" }}
             cantidadCamiones={Math.max(1, (carga.cantidadCamiones ?? 1) - (await sumarCamionesAceptados(carga.id)))}
             esFlota={isFlota(session.role, session.esFlota)}
-            pesoUnidad={carga.pesoUnidad}
+            cargaPrecio={{ tipoCarga: carga.tipoCarga, peso: carga.peso, pesoUnidad: carga.pesoUnidad }}
+            horaCarga={carga.horaCarga}
             emailVerified={user?.emailVerified ?? true}
             chatPrevio={chatPrevioHabilitado() && carga.estado === "ACTIVA" && !lider}
             grupo={invitacion && grupo ? { token: grupo, liderNombre: invitacion.transportista.name } : undefined}

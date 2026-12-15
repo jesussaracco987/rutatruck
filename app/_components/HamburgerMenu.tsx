@@ -18,6 +18,7 @@ const LINKS = {
     { href: "/transportista/dashboard", label: "Inicio" },
     { href: "/transportista/cargas", label: "Ver cargas" },
     { href: "/transportista/postulaciones", label: "Mis postulaciones" },
+    { href: "/transportista/disponibilidad", label: "Estoy disponible" },
     { href: "/transportista/conversaciones", label: "Conversaciones" },
     { href: "/transportista/historial", label: "Historial" },
     { href: "/transportista/cuenta", label: "Mi cuenta" },
@@ -39,7 +40,8 @@ export function HamburgerMenu({ role, isMultiRole }: { role: "empresa" | "transp
   }, [open]);
 
   return (
-    <div ref={ref} className="relative">
+    // En escritorio la barra lateral (SideNav) ya tiene todo esto.
+    <div ref={ref} className="relative md:hidden">
       <button
         onClick={() => setOpen((v) => !v)}
         className="p-2 rounded-lg transition-colors hover:bg-white/5"

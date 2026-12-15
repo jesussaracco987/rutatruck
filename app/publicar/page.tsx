@@ -4,6 +4,7 @@ import { getSession } from "@/lib/dal";
 import { getPrecioPublicacion } from "@/lib/comision";
 import { OG_IMAGE, absoluteUrl } from "@/lib/site";
 import NuevaCargaForm from "@/app/(empresa)/empresa/cargas/nueva/_components/NuevaCargaForm";
+import ModoPublicacion from "@/app/(empresa)/empresa/cargas/nueva/_components/ModoPublicacion";
 
 const title = "Publicá tu carga | ClickCargo";
 const description =
@@ -41,6 +42,7 @@ export default async function PublicarPage() {
       contactoDefecto={{ nombre: "", email: "", telefono: "" }}
       precioPublicacion={precioPublicacion}
       freeTier={process.env.FREE_TIER === "true"}
+      selectorModo={<ModoPublicacion actual="formulario" hrefAsistente="/enviar#publicar" hrefFormulario="/publicar" />}
     />
   );
 }

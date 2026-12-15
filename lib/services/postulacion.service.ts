@@ -21,6 +21,11 @@ import { findUserEmailVerified } from "@/lib/repositories/user.repository";
 import { iniciarRondaPago } from "@/lib/services/comision.service";
 import { emit } from "@/lib/events/bus";
 import { registrarEvento } from "@/lib/analytics";
+import { horaHHMM, formatHora } from "@/lib/fechas";
+import { db } from "@/lib/db";
+import { crearMensajeSistema } from "@/lib/repositories/mensaje.repository";
+import { puedeChatear } from "@/lib/match";
+import { formatPrecioOferta } from "@/lib/precio";
 
 const FREE_TIER = process.env.FREE_TIER === "true";
 
@@ -127,6 +132,7 @@ export async function crearPostulacion(
     contactoTelefono: string | null;
     camionesCubiertos: number;
     precioOfrecido: number | null;
+    horaPropuesta?: string | null;
     /** Token del link de invitación: se suma a la postulación grupal de ese líder. */
     grupo?: unknown;
   },
@@ -206,6 +212,7 @@ export async function crearPostulacion(
       contactoTelefono: input.contactoTelefono,
       camionesCubiertos: camiones,
       precioOfrecido: input.precioOfrecido,
+      horaPropuesta: horaHHMM(input.horaPropuesta),
       grupoLiderId: lider?.id ?? null,
     });
   } catch {
@@ -298,4 +305,78 @@ export async function marcarPostulacionesVistasTransportista(transportistaId: st
 export async function marcarPostulacionesVistasEmpresa(empresaId: string) {
   await marcarVistasEmpresa(empresaId);
   emit("postulacion.vista_empresa", { empresaId });
+}
+
+export type ActualizarOfertaResult =
+  | { ok: true }
+  | { ok: false; status: number; error: string };
+
+/**
+ * El transportista cambia el precio o la hora de su postulación mientras
+ * quien publica todavía no eligió: después de charlar por el chat suele hacer
+ * falta ajustar la oferta. Aceptada o con la carga cerrada ya no se toca: es
+ * lo que se acordó.
+ */
+export async function actualizarOferta(
+  transportistaId: string,
+  postulacionId: number,
+  input: { precioOfrecido: number | null; horaPropuesta: string | null },
+): Promise<ActualizarOfertaResult> {
+  const precio = input.precioOfrecido;
+  if (precio !== null && (!Number.isFinite(precio) || precio <= 0)) {
+    return { ok: false, status: 400, error: "Ingresá un precio válido" };
+  }
+  const hora = horaHHMM(input.horaPropuesta);
+
+  const p = await db.postulacion.findFirst({
+    where: { id: postulacionId, transportistaId },
+    select: {
+      id: true,
+      estado: true,
+      grupoLiderId: true,
+      precioOfrecido: true,
+      horaPropuesta: true,
+      transportista: { select: { name: true } },
+      carga: { select: { id: true, titulo: true, estado: true, empresaId: true, pesoUnidad: true, peso: true, tipoCarga: true } },
+    },
+  });
+  if (!p) return { ok: false, status: 404, error: "Postulación no encontrada" };
+  if (p.estado !== "PENDIENTE" || p.carga.estado !== "ACTIVA") {
+    return { ok: false, status: 409, error: "Ya no podés cambiar tu oferta: quien publica ya decidió." };
+  }
+  if (p.precioOfrecido === precio && p.horaPropuesta === hora) return { ok: true };
+
+  await db.postulacion.update({
+    where: { id: p.id },
+    data: { precioOfrecido: precio, horaPropuesta: hora, vistaEmpresa: false },
+  });
+
+  const cambios: string[] = [];
+  if (p.precioOfrecido !== precio) {
+    cambios.push(precio === null ? "sin precio" : formatPrecioOferta(precio, p.carga));
+  }
+  if (p.horaPropuesta !== hora) cambios.push(hora ? `carga a las ${formatHora(hora)}` : "sin hora propuesta");
+  const detalle = cambios.join(" · ");
+
+  // Si ya están charlando, el cambio queda en el chat (el hilo es la postulación,
+  // o la del líder si va en grupo).
+  const hiloId = p.grupoLiderId ?? p.id;
+  const hilo = await db.postulacion.findUnique({
+    where: { id: hiloId },
+    select: { estado: true, grupoLiderId: true, matchConfirmadoEn: true, carga: { select: { estado: true } } },
+  });
+  if (hilo && puedeChatear(hilo)) {
+    await crearMensajeSistema(hiloId, transportistaId, `💲 ${p.transportista.name} actualizó su oferta: ${detalle}`).catch(
+      (err) => console.error("[postulacion.service] aviso de oferta actualizada en el chat falló:", err),
+    );
+  }
+
+  emit("postulacion.oferta_actualizada", {
+    cargaId: p.carga.id,
+    empresaId: p.carga.empresaId,
+    titulo: p.carga.titulo,
+    transportistaNombre: p.transportista.name,
+    detalle,
+  });
+  return { ok: true };
 }
