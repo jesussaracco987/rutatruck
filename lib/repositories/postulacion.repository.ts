@@ -153,3 +153,11 @@ export async function marcarVistasEmpresa(empresaId: string) {
     data: { vistaEmpresa: true },
   });
 }
+
+/** Vuelve a encender el aviso de la campana de los aceptados (entrega confirmada). */
+export async function marcarAceptadasNoVistas(cargaId: number) {
+  await db.postulacion.updateMany({
+    where: { cargaId, estado: "ACEPTADA" },
+    data: { vistaTransportista: false },
+  });
+}

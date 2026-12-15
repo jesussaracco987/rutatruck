@@ -54,6 +54,13 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
 
+  // En desarrollo (`next dev`) los chunks de /_next/static/ no llevan hash de
+  // contenido: el mismo nombre cambia de código en cada edición. El
+  // stale-while-revalidate de abajo servía la versión vieja y el cliente no
+  // coincidía con el HTML del servidor (error de hidratación). En local, todo
+  // va directo a la red; push y notificaciones siguen funcionando.
+  if (self.location.hostname === "localhost" || self.location.hostname === "127.0.0.1") return;
+
   // Las navegaciones cliente del App Router no pegan a /api/: piden la propia
   // ruta (p.ej. /transportista/conversaciones?_rsc=<hash>) con fetch(), así que
   // `request.mode` es "cors" y caían en el stale-while-revalidate de abajo, que

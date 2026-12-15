@@ -1,3 +1,5 @@
+import { horaHHMM } from "@/lib/fechas";
+
 /**
  * Valida y normaliza el formulario de nueva carga. Lo comparten la publicación
  * con cuenta (`POST /api/cargas`) y la publicación sin cuenta
@@ -20,6 +22,7 @@ export function parseCargaInput(body: Record<string, unknown>) {
     presupuesto,
     fechaCarga,
     fechaCupo,
+    horaCarga,
     preferenciaCamion,
     descripcion,
     contactoNombre,
@@ -65,6 +68,7 @@ export function parseCargaInput(body: Record<string, unknown>) {
       presupuesto: presupuesto ? parseFloat(presupuesto) : null,
       fechaCarga: new Date(fechaCarga),
       fechaCupo: fechaCupo ? new Date(fechaCupo) : null,
+      horaCarga: horaHHMM(horaCarga),
       preferenciaCamion: preferenciaCamion || null,
       descripcion: descripcion || null,
       contactoNombre,

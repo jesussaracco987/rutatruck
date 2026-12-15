@@ -3,15 +3,28 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { formatHora } from "@/lib/fechas";
+import { precioPorTonelada, formatPrecioOferta, type CargaParaPrecio } from "@/lib/precio";
 
 interface Props {
   cargaId: number;
-  miPostulacion: { id: number; estado: string; mensaje: string | null } | null;
+  miPostulacion: {
+    id: number;
+    estado: string;
+    mensaje: string | null;
+    precioOfrecido?: number | null;
+    horaPropuesta?: string | null;
+    grupoLiderId?: number | null;
+  } | null;
   contactoDefecto: { email: string; telefono: string };
   /** Vehículos que le faltan a la convocatoria: es el máximo que puede ofrecer una flota. */
   cantidadCamiones?: number;
   esFlota?: boolean;
   pesoUnidad?: string | null;
+  /** Tipo y peso de la carga: definen si el precio es por tonelada o por el viaje. */
+  cargaPrecio?: CargaParaPrecio;
+  /** Hora de carga que fijó quien publica ("HH:MM"), si la puso. */
+  horaCarga?: string | null;
   emailVerified?: boolean;
   /** Mientras no hay comisión, postularse abre el chat con el cliente (ver lib/match.ts). */
   chatPrevio?: boolean;
@@ -19,7 +32,7 @@ interface Props {
   grupo?: { token: string; liderNombre: string };
 }
 
-export default function PostularseButton({ cargaId, miPostulacion, contactoDefecto, cantidadCamiones = 1, esFlota = false, pesoUnidad, emailVerified = true, chatPrevio = false, grupo }: Props) {
+export default function PostularseButton({ cargaId, miPostulacion, contactoDefecto, cantidadCamiones = 1, esFlota = false, cargaPrecio = {}, horaCarga = null, emailVerified = true, chatPrevio = false, grupo }: Props) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,6 +42,10 @@ export default function PostularseButton({ cargaId, miPostulacion, contactoDefec
   const [contactoTelefono, setContactoTelefono] = useState(contactoDefecto.telefono);
   const [camionesCubiertos, setCamionesCubiertos] = useState("1");
   const [precioOfrecido, setPrecioOfrecido] = useState("");
+  const [horaPropuesta, setHoraPropuesta] = useState(horaCarga ?? "");
+  const porTonelada = precioPorTonelada(cargaPrecio);
+  const labelPrecio = porTonelada ? "Tu precio por tonelada ($)" : "Tu precio por el viaje ($)";
+  const horaCargaLabel = formatHora(horaCarga);
 
   if (miPostulacion) {
     const styleMap: Record<string, React.CSSProperties> = {
@@ -49,6 +66,25 @@ export default function PostularseButton({ cargaId, miPostulacion, contactoDefec
         <p className="text-sm font-medium">{labelMap[miPostulacion.estado] ?? "Estado desconocido"}</p>
         {miPostulacion.mensaje && (
           <p className="text-xs mt-1 opacity-70">Tu mensaje: "{miPostulacion.mensaje}"</p>
+        )}
+        {(miPostulacion.precioOfrecido != null || miPostulacion.horaPropuesta) && (
+          <p className="text-xs mt-1 opacity-80">
+            Tu oferta:{" "}
+            {[
+              miPostulacion.precioOfrecido != null ? formatPrecioOferta(miPostulacion.precioOfrecido, cargaPrecio) : null,
+              miPostulacion.horaPropuesta ? `carga a las ${formatHora(miPostulacion.horaPropuesta)}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+        {miPostulacion.estado === "PENDIENTE" && (
+          <EditarOferta
+            postulacionId={miPostulacion.id}
+            precioInicial={miPostulacion.precioOfrecido ?? null}
+            horaInicial={miPostulacion.horaPropuesta ?? null}
+            labelPrecio={labelPrecio}
+          />
         )}
       </div>
     );
@@ -93,6 +129,7 @@ export default function PostularseButton({ cargaId, miPostulacion, contactoDefec
           contactoTelefono,
           camionesCubiertos: esFlota ? Math.max(1, parseInt(camionesCubiertos) || 1) : 1,
           precioOfrecido: precioOfrecido ? parseFloat(precioOfrecido) : undefined,
+          horaPropuesta: horaPropuesta || undefined,
           grupo: grupo?.token,
         }),
       });
@@ -191,8 +228,24 @@ export default function PostularseButton({ cargaId, miPostulacion, contactoDefec
 
         <div>
           <label className={labelClass} style={labelStyle}>
-            Tu precio ($){" "}
-            <span className="text-xs" style={{ color: "#6B7280" }}>(opcional — para negociar)</span>
+            Hora en que podés cargar{" "}
+            <span className="text-xs" style={{ color: "#6B7280" }}>
+              {horaCargaLabel ? `(el cliente pide ${horaCargaLabel})` : "(opcional)"}
+            </span>
+          </label>
+          <input
+            type="time"
+            value={horaPropuesta}
+            onChange={(e) => setHoraPropuesta(e.target.value)}
+            className={inputClass}
+            style={{ ...inputStyle, colorScheme: "light" }}
+          />
+        </div>
+
+        <div>
+          <label className={labelClass} style={labelStyle}>
+            {labelPrecio}{" "}
+            <span className="text-xs" style={{ color: "#6B7280" }}>(opcional — lo podés cambiar después)</span>
           </label>
           <input
             type="number"
@@ -247,6 +300,89 @@ export default function PostularseButton({ cargaId, miPostulacion, contactoDefec
       >
         {pending ? "Enviando..." : "Enviar postulación"}
       </button>
+    </form>
+  );
+}
+
+/** Cambiar precio u hora mientras quien publica no eligió (después de consultar por el chat). */
+function EditarOferta({
+  postulacionId,
+  precioInicial,
+  horaInicial,
+  labelPrecio,
+}: {
+  postulacionId: number;
+  precioInicial: number | null;
+  horaInicial: string | null;
+  labelPrecio: string;
+}) {
+  const router = useRouter();
+  const [abierto, setAbierto] = useState(false);
+  const [precio, setPrecio] = useState(precioInicial != null ? String(precioInicial) : "");
+  const [hora, setHora] = useState(horaInicial ?? "");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!abierto) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className="mt-3 text-xs font-semibold underline underline-offset-2"
+        style={{ color: "inherit" }}
+      >
+        {precioInicial != null ? "Actualizar mi oferta" : "Agregar precio u hora"}
+      </button>
+    );
+  }
+
+  async function guardar(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setPending(true);
+    try {
+      const res = await fetch(`/api/postulaciones/${postulacionId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ precioOfrecido: precio === "" ? null : parseFloat(precio), horaPropuesta: hora || null }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error ?? "No se pudo actualizar");
+      setAbierto(false);
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Error inesperado");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  const campo = "w-full rounded-lg border px-3 py-2 text-sm text-gray-900 bg-white";
+  return (
+    <form onSubmit={guardar} className="mt-3 space-y-2">
+      <label className="block text-xs font-medium">
+        {labelPrecio}
+        <input type="number" min="0" step="0.01" value={precio} onChange={(e) => setPrecio(e.target.value)} className={campo} style={{ borderColor: "#E2E8E8" }} />
+      </label>
+      <label className="block text-xs font-medium">
+        Hora en que podés cargar
+        <input type="time" value={hora} onChange={(e) => setHora(e.target.value)} className={campo} style={{ borderColor: "#E2E8E8", colorScheme: "light" }} />
+      </label>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+      <div className="flex gap-2">
+        <button
+          type="submit"
+          disabled={pending}
+          className="flex-1 rounded-lg px-3 py-2 text-sm font-semibold disabled:opacity-60"
+          style={{ backgroundColor: "var(--primary)", color: "#FFFFFF" }}
+        >
+          {pending ? "Guardando..." : "Guardar oferta"}
+        </button>
+        <button type="button" onClick={() => setAbierto(false)} className="rounded-lg px-3 py-2 text-sm" style={{ color: "#6B7280" }}>
+          Cancelar
+        </button>
+      </div>
+      <p className="text-[11px] opacity-70">Le avisamos al cliente del cambio.</p>
     </form>
   );
 }

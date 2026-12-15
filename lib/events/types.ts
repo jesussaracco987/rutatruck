@@ -43,6 +43,21 @@ export type Events = {
     empresaId: string;
     cargaId: number;
     titulo: string;
+    transportistaNombre: string | null;
+  };
+  /** Quien publicó confirmó la entrega: la carga pasó a FINALIZADA. */
+  "carga.confirmada": {
+    cargaId: number;
+    titulo: string;
+    transportistaIds: string[];
+  };
+  /** El transportista cambió precio u hora de su postulación pendiente. */
+  "postulacion.oferta_actualizada": {
+    cargaId: number;
+    empresaId: string;
+    titulo: string;
+    transportistaNombre: string;
+    detalle: string;
   };
   "convocatoria.cerrada": {
     cargaId: number;

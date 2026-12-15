@@ -17,6 +17,7 @@ interface CargaEditable {
   presupuesto: number | null;
   fechaCarga: string;
   fechaCupo: string | null;
+  horaCarga: string | null;
   preferenciaCamion: string | null;
   descripcion: string | null;
   contactoNombre: string;
@@ -311,7 +312,7 @@ export default function EditarCargaPanel({ carga, sinTransportista }: { carga: C
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
             <label
               htmlFor="edit-fechaCarga"
@@ -334,6 +335,23 @@ export default function EditarCargaPanel({ carga, sinTransportista }: { carga: C
                   fechaCupoRef.current.value = "";
                 }
               }}
+              className={inputClass}
+              style={{ ...inputStyle, colorScheme: "light" }}
+            />
+          </div>
+          <div>
+            <label
+              htmlFor="edit-horaCarga"
+              className={labelClass}
+              style={labelStyle}
+            >
+              Hora de carga <span className="text-xs font-normal" style={{ color: "#9CA3AF" }}>(opcional)</span>
+            </label>
+            <input
+              id="edit-horaCarga"
+              name="horaCarga"
+              type="time"
+              defaultValue={carga.horaCarga ?? ""}
               className={inputClass}
               style={{ ...inputStyle, colorScheme: "light" }}
             />

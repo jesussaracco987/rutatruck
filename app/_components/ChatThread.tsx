@@ -10,6 +10,8 @@ export type Mensaje = {
   cuerpo: string;
   creadoEn: string;
   leidoEn: string | null;
+  /** Aviso automático (viaje terminado, oferta actualizada): va centrado. */
+  sistema?: boolean;
 };
 
 interface Props {
@@ -192,6 +194,21 @@ export default function ChatThread({ postulacionId, currentUserId, initialMensaj
         )}
         {mensajes.map((m) => {
           const esMio = m.autorId === currentUserId;
+          if (m.sistema) {
+            return (
+              <div key={m.id} className="flex justify-center">
+                <p
+                  className="max-w-[85%] text-center text-xs rounded-full px-4 py-1.5"
+                  style={{ backgroundColor: "#ECFDF5", color: "#065F46", border: "1px solid #A7F3D0" }}
+                >
+                  {m.cuerpo}
+                  <span className="ml-1.5" style={{ opacity: 0.6 }}>
+                    {new Date(m.creadoEn).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })}
+                  </span>
+                </p>
+              </div>
+            );
+          }
           return (
             <div key={m.id} className={`flex ${esMio ? "justify-end" : "justify-start"}`}>
               <div

@@ -1,4 +1,5 @@
-import { formatFechaDia } from "@/lib/fechas";
+import { formatFechaDia, formatHora } from "@/lib/fechas";
+import { formatPrecioOferta } from "@/lib/precio";
 import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
@@ -28,6 +29,8 @@ import { findResenasEscritasEnCarga } from "@/lib/repositories/resena.repository
 import { DIAS_GRACIA_CANCELADA, DIAS_EN_CONFIRMACION_ABANDONADA } from "@/lib/plazos";
 import { esMatchConfirmado, chatPrevioHabilitado } from "@/lib/match";
 import { findTransportistasConViajeDePaso } from "@/lib/repositories/disponibilidad.repository";
+import { TIPO_CARGA_LABELS } from "@/lib/tipos-carga";
+import ProximoPaso, { BotonPaso } from "./_components/ProximoPaso";
 
 const ESTADO_LABELS: Record<string, { label: string; badgeStyle: CSSProperties }> = {
   PENDIENTE_PAGO: { label: "Pago pendiente", badgeStyle: { backgroundColor: "#FEF9C3", color: "#A16207", border: "1px solid #FEF08A" } },
@@ -173,10 +176,7 @@ export default async function CargaDetallePage({
 
   const puedeEditar = carga.estado === "ACTIVA";
   const puedeCancelar = carga.estado === "ACTIVA";
-  const pendientePago = carga.estado === "PENDIENTE_PAGO";
-  const puedeConfirmar = carga.estado === "EN_CONFIRMACION";
   const puedeDisputa = carga.estado === "ASIGNADA" || carga.estado === "EN_CONFIRMACION";
-  const esperandoPagoTransportista = carga.estado === "PENDIENTE_PAGO_TRANSPORTISTA";
   const puedeCalificar = carga.estado === "FINALIZADA" && asignados.length > 0;
 
   // Una CANCELADA vive DIAS_GRACIA_CANCELADA días desde su updatedAt (el
@@ -194,6 +194,196 @@ export default async function CargaDetallePage({
     carga.updatedAt,
     DIAS_EN_CONFIRMACION_ABANDONADA,
   );
+
+  const nombres = asignados.map((t) => t.name).join(", ") || "El transportista";
+  const sinCalificar = asignados.filter((t) => !yaCalifique.has(t.id));
+  const postulacionesPendientes = pendientes.length;
+
+  /** Estado de la carga, qué pasa ahora y un solo botón principal. */
+  function proximoPaso() {
+    switch (carga!.estado) {
+      case "PENDIENTE_PAGO":
+        return (
+          <ProximoPaso
+            tono="accion"
+            etiqueta="Te toca a vos"
+            titulo="Falta pagar la publicación"
+            accion={<ReintentarPagoButton cargaId={cargaId} />}
+            secundaria={<CancelarCargaButton cargaId={cargaId} />}
+          >
+            <p>Cuando se acredite el pago, la carga se publica y les avisamos a los transportistas de la zona.</p>
+          </ProximoPaso>
+        );
+
+      case "ACTIVA":
+        if (carga!.esPrivada) {
+          return (
+            <ProximoPaso tono="espera" etiqueta="Oferta directa" titulo="Esperando que el transportista responda">
+              <p>Te avisamos apenas acepte o rechace tu oferta.</p>
+            </ProximoPaso>
+          );
+        }
+        if (postulacionesPendientes > 0) {
+          return (
+            <ProximoPaso
+              tono="accion"
+              etiqueta="Te toca a vos"
+              titulo={
+                postulacionesPendientes === 1
+                  ? "Tenés una postulación: elegí si te sirve"
+                  : `Tenés ${postulacionesPendientes} postulaciones: elegí transportista`
+              }
+              accion={<BotonPaso href="#postulaciones">Ver postulaciones</BotonPaso>}
+            >
+              <p>
+                Compará precio y calificación{chatPrevio ? ", y si tenés dudas escribiles por el chat antes de elegir" : ""}.
+              </p>
+              {asignados.length > 0 && faltan > 0 && (
+                <p>
+                  Ya elegiste a {nombres}. Faltan {faltan} {faltan === 1 ? "vehículo" : "vehículos"}.
+                </p>
+              )}
+            </ProximoPaso>
+          );
+        }
+        if (asignados.length > 0 && faltan > 0) {
+          return (
+            <ProximoPaso
+              tono="espera"
+              etiqueta="Buscando vehículos"
+              titulo={`Faltan ${faltan} ${faltan === 1 ? "vehículo" : "vehículos"}`}
+              accion={<CerrarConvocatoriaButton cargaId={cargaId} />}
+            >
+              <p>Ya elegiste a {nombres}. Si te alcanza con ellos, cerrá la convocatoria; si no, esperá más postulaciones.</p>
+            </ProximoPaso>
+          );
+        }
+        return (
+          <ProximoPaso
+            tono="espera"
+            etiqueta="Publicada"
+            titulo="Esperando postulaciones"
+            accion={<CompartirCargaButton ruta={rutaCargaParaTransportistas(cargaId)} texto={textoCompartirCarga(carga!)} />}
+          >
+            <p>Les avisamos a los transportistas de la zona. Cuando alguien se postule te llega una notificación y un email.</p>
+            <p>Para recibir más, compartila en tus grupos o con transportistas que conozcas.</p>
+          </ProximoPaso>
+        );
+
+      case "PENDIENTE_PAGO_TRANSPORTISTA":
+        return (
+          <ProximoPaso tono="espera" etiqueta="Casi listo" titulo={`Esperando que ${sinPagar.map((t) => t.name).join(", ") || nombres} confirme el viaje`}>
+            {carga!.transportistaPagoDeadline && (
+              <p>
+                Tiene hasta las{" "}
+                {carga!.transportistaPagoDeadline.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" })} del{" "}
+                {carga!.transportistaPagoDeadline.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })} para pagar la comisión. Si no paga,
+                la carga vuelve a estar disponible para que elijas a otro.
+              </p>
+            )}
+          </ProximoPaso>
+        );
+
+      case "ASIGNADA":
+        return (
+          <ProximoPaso
+            tono="espera"
+            etiqueta="En viaje"
+            titulo={`${nombres} ${asignados.length > 1 ? "llevan" : "lleva"} tu carga`}
+            accion={
+              conChat[0] ? (
+                <BotonPaso href={`/empresa/conversaciones/${conChat[0].postulacionId}`}>Abrir chat con {conChat[0].name}</BotonPaso>
+              ) : undefined
+            }
+            secundaria={
+              <a href="#problema" className="underline underline-offset-2" style={{ color: "#1E40AF" }}>
+                ¿Algún problema con el viaje?
+              </a>
+            }
+          >
+            <p>Cuando la entregue, la marca como entregada y te avisamos para que confirmes.</p>
+          </ProximoPaso>
+        );
+
+      case "EN_CONFIRMACION":
+        return (
+          <ProximoPaso
+            tono="accion"
+            etiqueta="Te toca a vos"
+            titulo={`${nombres} marcó la carga como entregada`}
+            accion={<ConfirmarCompletadoButton cargaId={cargaId} />}
+            secundaria={
+              <a href="#problema" className="underline underline-offset-2" style={{ color: "#9A3412" }}>
+                No llegó bien: abrir una disputa
+              </a>
+            }
+          >
+            <p>Si llegó bien, confirmá la entrega. Después vas a poder calificarlo.</p>
+            <p>
+              {diasParaCierreAutomatico > 0
+                ? `Si no respondés, se cierra sola en ${diasParaCierreAutomatico} ${diasParaCierreAutomatico === 1 ? "día" : "días"}.`
+                : "Si no respondés, se cierra sola en las próximas horas."}
+            </p>
+          </ProximoPaso>
+        );
+
+      case "FINALIZADA":
+        return (
+          <ProximoPaso
+            tono={sinCalificar.length > 0 ? "accion" : "ok"}
+            etiqueta={sinCalificar.length > 0 ? "Finalizada · Te falta calificar" : "Finalizada"}
+            titulo={`La llevó ${nombres}`}
+            accion={
+              sinCalificar.length > 0 ? (
+                <BotonPaso href="#calificar">
+                  Calificar a {sinCalificar.length === 1 ? sinCalificar[0].name : "los transportistas"}
+                </BotonPaso>
+              ) : undefined
+            }
+          >
+            {carga!.finalizadaEn && <p>Entrega confirmada el {carga!.finalizadaEn.toLocaleDateString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })}.</p>}
+            {resenasEscritas.map((r) => (
+              <p key={r.id}>
+                Tu calificación a {asignados.find((t) => t.id === r.destinatarioId)?.name ?? "el transportista"}:{" "}
+                <strong>★ {r.promedio.toLocaleString("es-AR", { maximumFractionDigits: 1 })}</strong>
+              </p>
+            ))}
+          </ProximoPaso>
+        );
+
+      case "CANCELADA":
+        return (
+          <ProximoPaso
+            tono="alerta"
+            etiqueta="Cancelada"
+            titulo={carga!.disputaAbiertaPor ? "Se canceló después de la disputa" : "Esta carga está cancelada"}
+            accion={puedeReactivar ? <ReactivarCargaButton cargaId={cargaId} /> : undefined}
+          >
+            {estaCancelada && (
+              <p>
+                {diasParaBorrado > 0
+                  ? `Se elimina en ${diasParaBorrado} ${diasParaBorrado === 1 ? "día" : "días"}. `
+                  : "Se elimina en las próximas horas. "}
+                {puedeReactivar
+                  ? "Reactivala con una fecha nueva si querés volver a publicarla."
+                  : "Para publicarla de nuevo usá “Repetir carga”, abajo."}
+              </p>
+            )}
+          </ProximoPaso>
+        );
+
+      case "DISPUTA":
+        return (
+          <ProximoPaso tono="alerta" etiqueta="En disputa" titulo={`Disputa abierta por ${carga!.disputaAbiertaPor === "EMPRESA" ? "vos" : "el transportista"}`}>
+            {carga!.disputaDescripcion && <p>“{carga!.disputaDescripcion}”</p>}
+            <p>El equipo de ClickCargo la está revisando y les va a escribir a los dos.</p>
+          </ProximoPaso>
+        );
+
+      default:
+        return null;
+    }
+  }
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: "#F2F5F5" }}>
@@ -252,129 +442,7 @@ export default async function CargaDetallePage({
           </div>
         )}
 
-        {puedeConfirmar && (
-          <div
-            className="mb-6 rounded-xl border px-4 py-3"
-            style={{ backgroundColor: "#FFF7ED", borderColor: "#FED7AA" }}
-          >
-            <p className="text-sm" style={{ color: "#C2410C" }}>
-              {diasParaCierreAutomatico > 0
-                ? `El transportista marcó el viaje como completado. Si no confirmás ni abrís una disputa, se cierra automáticamente en ${diasParaCierreAutomatico} ${diasParaCierreAutomatico === 1 ? "día" : "días"}.`
-                : "El transportista marcó el viaje como completado. Se cierra automáticamente en las próximas horas si no confirmás ni abrís una disputa."}
-            </p>
-          </div>
-        )}
-
-        {estaCancelada && (
-          <div
-            className="mb-6 rounded-xl border px-4 py-3"
-            style={{ backgroundColor: "#FEF2F2", borderColor: "#FECACA" }}
-          >
-            <p className="text-sm" style={{ color: "#B91C1C" }}>
-              {diasParaBorrado > 0
-                ? `Esta carga está cancelada y se elimina en ${diasParaBorrado} ${diasParaBorrado === 1 ? "día" : "días"}. `
-                : "Esta carga está cancelada y se elimina en las próximas horas. "}
-              {puedeReactivar
-                ? "Reactivala con una fecha nueva si querés volver a publicarla."
-                : "El pago de la publicación nunca se completó, así que no se puede reactivar: usá “Repetir carga” para publicarla de nuevo."}
-            </p>
-          </div>
-        )}
-
-        <div
-          className="rounded-xl border p-5 mb-6"
-          style={{ backgroundColor: "#FFFFFF", borderColor: "#E2E8E8" }}
-        >
-          <h2 className="font-medium text-gray-900 mb-4">Acciones</h2>
-          <div className="flex flex-wrap gap-3">
-            {pendientePago && (
-              <>
-                <ReintentarPagoButton cargaId={carga.id} />
-                <CancelarCargaButton cargaId={carga.id} />
-              </>
-            )}
-            {puedeReactivar && <ReactivarCargaButton cargaId={carga.id} />}
-            {(puedeEditar || puedeCancelar) && (
-              <EditarCargaPanel
-                sinTransportista={carga.transportistaAsignadoId === null}
-                carga={{
-                  id: carga.id,
-                  origen: carga.origen,
-                  destino: carga.destino,
-                  cantidadCamiones: carga.cantidadCamiones,
-                  tipoCarga: carga.tipoCarga,
-                  tipoCargaDetalle: carga.tipoCargaDetalle ?? null,
-                  peso: carga.peso,
-                  pesoUnidad: carga.pesoUnidad ?? null,
-                  presupuesto: carga.presupuesto,
-                  fechaCarga: toDateInput(carga.fechaCarga),
-                  fechaCupo: toDateInput(carga.fechaCupo),
-                  preferenciaCamion: carga.preferenciaCamion,
-                  descripcion: carga.descripcion,
-                  contactoNombre: carga.contactoNombre,
-                  contactoTelefono: carga.contactoTelefono,
-                  contactoEmail: carga.contactoEmail,
-                }}
-              />
-            )}
-            {puedeConfirmar && <ConfirmarCompletadoButton cargaId={carga.id} />}
-            <RepetirCargaButton
-              carga={{
-                origen: carga.origen,
-                origenLat: carga.origenLat,
-                origenLng: carga.origenLng,
-                destino: carga.destino,
-                destinoLat: carga.destinoLat,
-                destinoLng: carga.destinoLng,
-                tipoCarga: carga.tipoCarga,
-                tipoCargaDetalle: carga.tipoCargaDetalle ?? null,
-                peso: carga.peso,
-                pesoUnidad: carga.pesoUnidad ?? null,
-                cantidadCamiones: carga.cantidadCamiones,
-                presupuesto: carga.presupuesto,
-                preferenciaCamion: carga.preferenciaCamion,
-                descripcion: carga.descripcion,
-                contactoNombre: carga.contactoNombre,
-                contactoTelefono: carga.contactoTelefono,
-                contactoEmail: carga.contactoEmail,
-              }}
-            />
-          </div>
-        </div>
-
-        {esperandoPagoTransportista && sinPagar.length > 0 && carga.transportistaPagoDeadline && (
-          <div className="mb-6 bg-yellow-500/10 border border-yellow-500/30 rounded-xl px-4 py-3">
-            <p className="text-sm text-yellow-300 font-medium mb-1">
-              Esperando pago de comisión
-            </p>
-            <p className="text-sm text-yellow-200">
-              <strong>{sinPagar.map((t) => t.name).join(", ")}</strong>{" "}
-              {sinPagar.length === 1 ? "tiene" : "tienen"} hasta las{" "}
-              {carga.transportistaPagoDeadline.toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" })} del{" "}
-              {carga.transportistaPagoDeadline.toLocaleDateString("es-AR")} para pagar la comisión y activar el viaje.
-              {sinPagar.length === 1
-                ? " Si no paga, la carga vuelve a estar disponible para que aceptes a otro transportista."
-                : " Los que no paguen quedan afuera y la carga vuelve a estar disponible para que aceptes reemplazos."}
-            </p>
-          </div>
-        )}
-
-        {carga.estado === "EN_CONFIRMACION" && (
-          <div className="mb-6 bg-orange-50 border border-orange-200 rounded-xl px-4 py-3">
-            <p className="text-sm text-orange-700 font-medium">
-              El transportista marcó el viaje como completado. ¿Podés confirmarlo?
-            </p>
-          </div>
-        )}
-
-        {carga.estado === "DISPUTA" && carga.disputaDescripcion && (
-          <div className="mb-6 bg-purple-500/10 border border-purple-500/30 rounded-xl px-4 py-3">
-            <p className="text-sm text-purple-300 font-medium mb-1">
-              Disputa abierta por {carga.disputaAbiertaPor === "EMPRESA" ? "vos" : "el transportista"}
-            </p>
-            <p className="text-sm text-purple-200">{carga.disputaDescripcion}</p>
-          </div>
-        )}
+        {proximoPaso()}
 
         <div
           className="rounded-xl border p-6 mb-6"
@@ -383,11 +451,11 @@ export default async function CargaDetallePage({
           <h2 className="font-medium text-gray-900 mb-4">Datos de la carga</h2>
           <div className="space-y-2">
             {[
-              ["Tipo de carga", carga.tipoCarga],
+              ["Tipo de carga", TIPO_CARGA_LABELS[carga.tipoCarga] ?? carga.tipoCarga],
               carga.tipoCargaDetalle ? ["Especificación", carga.tipoCargaDetalle] : null,
               carga.peso !== null ? [carga.pesoUnidad === "kg" ? "kg" : carga.pesoUnidad === "bulto" ? "Bulto" : "Tonelada", `${carga.peso} ${carga.pesoUnidad === "kg" ? "kg" : carga.pesoUnidad === "bulto" ? "bultos" : "tn"}`] : null,
               ["Presupuesto", carga.presupuesto !== null ? `$${carga.presupuesto.toLocaleString("es-AR")}` : "A acordar"],
-              ["Fecha de carga", formatFechaDia(carga.fechaCarga)],
+              ["Fecha de carga", formatFechaDia(carga.fechaCarga) + (formatHora(carga.horaCarga) ? ` · ${formatHora(carga.horaCarga)}` : "")],
               carga.fechaCupo
                 ? ["Fecha de entrega", formatFechaDia(carga.fechaCupo)]
                 : null,
@@ -485,7 +553,8 @@ export default async function CargaDetallePage({
         )}
 
         <div
-          className="rounded-xl border p-6"
+          id="postulaciones"
+          className="rounded-xl border p-6 scroll-mt-6"
           style={{ backgroundColor: "#FFFFFF", borderColor: "#E2E8E8" }}
         >
           {/* Header con contador de camiones */}
@@ -525,7 +594,7 @@ export default async function CargaDetallePage({
             )}
           </div>
 
-          {carga.estado === "ACTIVA" && !carga.esPrivada && (
+          {carga.estado === "ACTIVA" && !carga.esPrivada && carga.postulaciones.length > 0 && (
             <div className="mb-4">
               <p className="text-xs mb-2" style={{ color: "#6B7280" }}>
                 Compartila en tus grupos o con transportistas que conozcas: se postulan desde el link.
@@ -604,7 +673,12 @@ export default async function CargaDetallePage({
                           )}
                           {p.precioOfrecido != null && (
                             <span className="text-xs font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: "var(--primary-10)", color: "var(--primary)" }}>
-                              ${p.precioOfrecido.toLocaleString("es-AR")}/tn
+                              {formatPrecioOferta(p.precioOfrecido, carga)}
+                            </span>
+                          )}
+                          {p.horaPropuesta && (
+                            <span className="text-xs font-semibold px-2 py-0.5 rounded-full" style={{ backgroundColor: "#FEF3C7", color: "#92400E" }}>
+                              Carga a las {formatHora(p.horaPropuesta)}
                             </span>
                           )}
                         </div>
@@ -689,7 +763,8 @@ export default async function CargaDetallePage({
         </div>
         {puedeCalificar && (
           <div
-            className="rounded-xl border p-6 mt-6"
+            id="calificar"
+            className="rounded-xl border p-6 mt-6 scroll-mt-6"
             style={{ backgroundColor: "#FFFFFF", borderColor: "#E2E8E8" }}
           >
             <h2 className="font-medium text-gray-900 mb-1">Calificá el viaje</h2>
@@ -722,8 +797,63 @@ export default async function CargaDetallePage({
           </div>
         )}
 
+        <div
+          className="rounded-xl border p-5 mt-6"
+          style={{ backgroundColor: "#FFFFFF", borderColor: "#E2E8E8" }}
+        >
+          <h2 className="text-sm font-medium mb-3" style={{ color: "#6B7280" }}>Más opciones</h2>
+          <div className="flex flex-wrap gap-3">
+            {(puedeEditar || puedeCancelar) && (
+              <EditarCargaPanel
+                sinTransportista={carga.transportistaAsignadoId === null}
+                carga={{
+                  id: carga.id,
+                  origen: carga.origen,
+                  destino: carga.destino,
+                  cantidadCamiones: carga.cantidadCamiones,
+                  tipoCarga: carga.tipoCarga,
+                  tipoCargaDetalle: carga.tipoCargaDetalle ?? null,
+                  peso: carga.peso,
+                  pesoUnidad: carga.pesoUnidad ?? null,
+                  presupuesto: carga.presupuesto,
+                  fechaCarga: toDateInput(carga.fechaCarga),
+                  fechaCupo: toDateInput(carga.fechaCupo),
+                  horaCarga: carga.horaCarga ?? null,
+                  preferenciaCamion: carga.preferenciaCamion,
+                  descripcion: carga.descripcion,
+                  contactoNombre: carga.contactoNombre,
+                  contactoTelefono: carga.contactoTelefono,
+                  contactoEmail: carga.contactoEmail,
+                }}
+              />
+            )}
+            <RepetirCargaButton
+              carga={{
+                origen: carga.origen,
+                origenLat: carga.origenLat,
+                origenLng: carga.origenLng,
+                destino: carga.destino,
+                destinoLat: carga.destinoLat,
+                destinoLng: carga.destinoLng,
+                tipoCarga: carga.tipoCarga,
+                tipoCargaDetalle: carga.tipoCargaDetalle ?? null,
+                peso: carga.peso,
+                pesoUnidad: carga.pesoUnidad ?? null,
+                cantidadCamiones: carga.cantidadCamiones,
+                presupuesto: carga.presupuesto,
+                preferenciaCamion: carga.preferenciaCamion,
+                descripcion: carga.descripcion,
+                contactoNombre: carga.contactoNombre,
+                contactoTelefono: carga.contactoTelefono,
+                contactoEmail: carga.contactoEmail,
+              }}
+            />
+          </div>
+        </div>
+
+
         {puedeDisputa && (
-          <div className="mt-10 pt-6 border-t" style={{ borderColor: "#E2E8E8" }}>
+          <div id="problema" className="mt-10 pt-6 border-t scroll-mt-6" style={{ borderColor: "#E2E8E8" }}>
             <p className="text-sm mb-3" style={{ color: "#9CA3AF" }}>¿Tuviste algún inconveniente?</p>
             <AbrirDisputaEmpresaButton cargaId={carga.id} />
           </div>

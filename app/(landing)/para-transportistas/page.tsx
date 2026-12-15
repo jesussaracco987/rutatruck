@@ -6,13 +6,27 @@ import { OG_IMAGE, absoluteUrl } from "@/lib/site";
 // congelado en el valor del último deploy.
 export const revalidate = 3600;
 
-const title = "Cargas para camiones en todo el país | ClickCargo";
+const title = "Cargas para camiones y fleteros en Argentina | ClickCargo";
 const description =
-  "Encontrá cargas cerca tuyo, postulate desde el celular y coordiná directo con quien envía. Avisos por zona. Gratis durante el lanzamiento.";
+  "Bolsa de cargas para transportistas: encontrá cargas cerca tuyo y de retorno, recibí avisos por zona y postulate con tu precio desde el celular. Para utilitarios, camiones y flotas.";
 
 export const metadata: Metadata = {
   title,
   description,
+  keywords: [
+    "cargas para camiones",
+    "bolsa de cargas",
+    "buscar cargas",
+    "cargas de retorno",
+    "viajes de vuelta",
+    "cargas para fleteros",
+    "trabajo para camioneros",
+    "cargas para utilitarios",
+    "comisionistas",
+    "fletes para transportistas",
+    "app de cargas",
+    "cargas Argentina",
+  ],
   alternates: { canonical: absoluteUrl("/para-transportistas") },
   openGraph: {
     title,

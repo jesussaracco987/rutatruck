@@ -292,3 +292,36 @@ export async function esParteDelHilo(postulacionId: number, userId: string) {
   });
   return encontrada !== null;
 }
+
+/**
+ * Aviso automático en el hilo ("Juan dio por terminado el viaje"). El autor es
+ * quien hizo la acción, así cuenta como no leído para el otro lado.
+ */
+export async function crearMensajeSistema(postulacionId: number, autorId: string, cuerpo: string) {
+  return db.mensaje.create({ data: { postulacionId, autorId, cuerpo, sistema: true } });
+}
+
+/**
+ * Los hilos de chat de los transportistas aceptados en una carga: cada
+ * postulación aceptada habla en su propio hilo, o en el de su líder si va en
+ * grupo. Devuelve también a todos los transportistas, miembros incluidos.
+ */
+export async function findHilosAceptadosDeCarga(cargaId: number) {
+  const aceptadas = await db.postulacion.findMany({
+    where: { cargaId, estado: "ACEPTADA" },
+    select: { id: true, transportistaId: true, grupoLiderId: true, transportista: { select: { name: true } } },
+  });
+  return {
+    hiloIds: [...new Set(aceptadas.map((p) => p.grupoLiderId ?? p.id))],
+    transportistas: aceptadas.map((p) => ({ id: p.transportistaId, nombre: p.transportista.name })),
+  };
+}
+
+/** El hilo donde habla este transportista en la carga: su postulación o la de su líder. */
+export async function findHiloDeTransportista(cargaId: number, transportistaId: string) {
+  const p = await db.postulacion.findUnique({
+    where: { cargaId_transportistaId: { cargaId, transportistaId } },
+    select: { id: true, grupoLiderId: true },
+  });
+  return p ? (p.grupoLiderId ?? p.id) : null;
+}

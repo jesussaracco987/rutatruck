@@ -3,6 +3,7 @@ import { sendEmail, sendEmailBatch } from "@/lib/resend";
 import { absoluteUrl } from "@/lib/site";
 import { urlBajaUnClic, urlPaginaBaja } from "@/lib/email-baja";
 import { TIPO_CARGA_LABELS } from "@/lib/tipos-carga";
+import { DIAS_EN_CONFIRMACION_ABANDONADA } from "@/lib/plazos";
 
 /**
  * Emails a quien publica una carga. Son el único aviso que le llega a alguien
@@ -228,4 +229,33 @@ export async function emailNuevaCargaATransportistas(cargaId: number) {
       data: { ultimoEmailNuevaCargaEn: new Date() },
     });
   }
+}
+
+/**
+ * El transportista marcó la carga como entregada: quien publicó tiene que
+ * confirmar o abrir una disputa. Pide una acción con plazo, así que no puede
+ * depender solo del push.
+ */
+export async function emailViajeCompletado(cargaId: number, transportistaNombre: string) {
+  const carga = await db.carga.findUnique({
+    where: { id: cargaId },
+    select: { titulo: true, empresa: { select: { email: true } } },
+  });
+  if (!carga?.empresa.email) return;
+
+  const link = absoluteUrl(`/empresa/cargas/${cargaId}`);
+  await enviar("viaje completado", {
+    to: carga.empresa.email,
+    subject: `Confirmá la entrega: ${carga.titulo}`,
+    html: plantilla({
+      titulo: "Tu carga fue entregada",
+      parrafos: [
+        `<strong style="color:#fff;">${escapeHtml(transportistaNombre)}</strong> marcó <strong style="color:#fff;">${escapeHtml(carga.titulo)}</strong> como entregada.`,
+        "Si llegó bien, confirmá la entrega y calificá al transportista. Si hubo un problema, abrí una disputa desde la carga.",
+        `Si no respondés en ${DIAS_EN_CONFIRMACION_ABANDONADA} días, el viaje se da por cerrado.`,
+      ],
+      boton: link ? { texto: "Confirmar entrega", url: link } : undefined,
+      pie: "Te avisamos porque publicaste esta carga en ClickCargo.",
+    }),
+  });
 }

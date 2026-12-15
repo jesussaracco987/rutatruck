@@ -123,6 +123,9 @@ model Carga {
   volumen                   Float?
   presupuesto               Float?
   fechaCarga                DateTime
+  /// Hora de carga opcional ("HH:MM", hora Argentina). Informativa: fechaCarga
+  /// sigue siendo la fecha sin hora que usan los filtros y los crons.
+  horaCarga                 String?
   descripcion               String?
   contactoNombre            String
   contactoTelefono          String
@@ -173,7 +176,9 @@ model Postulacion {
   estado             EstadoPostulacion @default(PENDIENTE)
   camionesCubiertos  Int               @default(1)
   precioOfrecido     Float?
-  createdAt          DateTime          @default(now())
+  /// Hora a la que el transportista propone cargar ("HH:MM", hora Argentina).
+  horaPropuesta      String?
+  createdAt         DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
   vistaTransportista Boolean           @default(false)
   vistaEmpresa       Boolean           @default(false)
@@ -237,6 +242,9 @@ model Mensaje {
   postulacionId Int
   autorId       String
   cuerpo        String
+  /// Aviso automático del hilo ("Juan dio por terminado el viaje"). Lleva como
+  /// autor a quien hizo la acción, pero se muestra centrado, no como burbuja.
+  sistema       Boolean     @default(false)
   creadoEn      DateTime    @default(now())
   leidoEn       DateTime?
   postulacion   Postulacion @relation(fields: [postulacionId], references: [id], onDelete: Cascade)

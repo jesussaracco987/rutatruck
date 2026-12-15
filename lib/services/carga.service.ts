@@ -27,8 +27,12 @@ import {
   marcarCargasEnConfirmacion,
   findCargasEnConfirmacionAbandonadas,
   finalizarCargas,
+  findCargaEnConfirmacionDeEmpresa,
+  finalizarCargaEnConfirmacion,
 } from "@/lib/repositories/carga.repository";
-import { findUserById, findUserContacto, linkPhoneSiFalta } from "@/lib/repositories/user.repository";
+import { findUserById, findUserContacto, findUserNombre, linkPhoneSiFalta } from "@/lib/repositories/user.repository";
+import { crearMensajeSistema, findHiloDeTransportista, findHilosAceptadosDeCarga } from "@/lib/repositories/mensaje.repository";
+import { marcarAceptadasNoVistas } from "@/lib/repositories/postulacion.repository";
 import { emit } from "@/lib/events/bus";
 import { registrarEvento } from "@/lib/analytics";
 import { sendPushToUser } from "@/lib/push";
@@ -202,8 +206,57 @@ export async function completarViaje(
 
   await marcarEnConfirmacion(cargaId);
 
-  emit("carga.completada", { empresaId: carga.empresaId, cargaId, titulo: carga.titulo });
+  // Aviso en el chat que el transportista tiene abierto con quien publica: el
+  // hilo es su postulación, o la del líder si fue en grupo.
+  const [hiloId, nombre] = await Promise.all([
+    findHiloDeTransportista(cargaId, transportistaId),
+    findUserNombre(transportistaId),
+  ]);
+  if (hiloId) {
+    await crearMensajeSistema(
+      hiloId,
+      transportistaId,
+      `✅ ${nombre ?? "El transportista"} dio por terminado el viaje y entregó la carga. Falta que quien publicó confirme la entrega.`,
+    ).catch((err) => console.error("[carga.service] aviso de viaje terminado en el chat falló:", err));
+  }
+
+  emit("carga.completada", { empresaId: carga.empresaId, cargaId, titulo: carga.titulo, transportistaNombre: nombre });
   await registrarEvento("viaje_concretado", { rol: "transportista" });
+  return { ok: true };
+}
+
+export type ConfirmarViajeResult =
+  | { ok: true }
+  | { ok: false; status: number; error: string };
+
+/**
+ * Quien publicó confirma la entrega que marcó el transportista. Cierra la
+ * carga, deja el aviso en cada chat y les avisa a todos los transportistas
+ * aceptados (antes no se enteraban: solo veían el cambio si entraban).
+ */
+export async function confirmarViaje(cargaId: number, empresaId: string): Promise<ConfirmarViajeResult> {
+  const carga = await findCargaEnConfirmacionDeEmpresa(cargaId, empresaId);
+  if (!carga) return { ok: false, status: 404, error: "Carga no encontrada" };
+
+  if (!(await finalizarCargaEnConfirmacion(cargaId))) {
+    return { ok: false, status: 409, error: "La carga ya no está esperando confirmación. Recargá la página." };
+  }
+
+  const [{ hiloIds, transportistas }, nombre] = await Promise.all([
+    findHilosAceptadosDeCarga(cargaId),
+    findUserNombre(empresaId),
+  ]);
+  for (const hiloId of hiloIds) {
+    await crearMensajeSistema(hiloId, empresaId, `🎉 ${nombre ?? "Quien publicó"} confirmó que la carga fue entregada. ¡Viaje cerrado!`).catch(
+      (err) => console.error("[carga.service] aviso de entrega confirmada en el chat falló:", err),
+    );
+  }
+
+  await marcarAceptadasNoVistas(cargaId);
+  const ids = new Set(transportistas.map((t) => t.id));
+  if (carga.transportistaAsignadoId) ids.add(carga.transportistaAsignadoId);
+  emit("carga.confirmada", { cargaId, titulo: carga.titulo, transportistaIds: [...ids] });
+  await registrarEvento("viaje_concretado", { rol: "empresa" });
   return { ok: true };
 }
 

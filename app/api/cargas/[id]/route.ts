@@ -3,6 +3,7 @@ import { getSession } from "@/lib/dal";
 import { db } from "@/lib/db";
 import { isEmpresa } from "@/lib/roles";
 import { linkPhoneSiFalta } from "@/lib/repositories/user.repository";
+import { horaHHMM } from "@/lib/fechas";
 
 export async function PUT(
   req: NextRequest,
@@ -31,7 +32,7 @@ export async function PUT(
   const {
     origen, destino, cantidadCamiones, tipoCarga, tipoCargaDetalle,
     peso, pesoUnidad, presupuesto,
-    fechaCarga, fechaCupo, preferenciaCamion,
+    fechaCarga, fechaCupo, horaCarga, preferenciaCamion,
     descripcion,
     contactoNombre, contactoTelefono, contactoEmail,
   } = body;
@@ -60,6 +61,7 @@ export async function PUT(
       }),
       fechaCarga: new Date(String(fechaCarga)),
       fechaCupo: fechaCupo && String(fechaCupo) !== "" ? new Date(String(fechaCupo)) : null,
+      horaCarga: horaHHMM(horaCarga),
       preferenciaCamion: preferenciaCamion && String(preferenciaCamion) !== "" ? String(preferenciaCamion) : null,
       descripcion: descripcion && String(descripcion) !== "" ? String(descripcion) : null,
       contactoNombre: String(contactoNombre),

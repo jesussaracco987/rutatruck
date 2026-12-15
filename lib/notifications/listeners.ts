@@ -12,7 +12,7 @@ import { notifyEmpresa, notifyTransportista } from "@/lib/sse";
 import { DIAS_EN_CONFIRMACION_ABANDONADA } from "@/lib/plazos";
 import { getVehiculoLabel } from "@/lib/vehiculos";
 import { etiquetaFecha } from "@/lib/disponibilidad";
-import { emailCargaPublicada, emailNuevaCargaATransportistas, emailPrimeraPostulacion } from "./emails";
+import { emailCargaPublicada, emailNuevaCargaATransportistas, emailPrimeraPostulacion, emailViajeCompletado } from "./emails";
 
 /**
  * Los listeners disparan trabajo async (push + SSE) sin bloquear la respuesta
@@ -144,12 +144,46 @@ onUnaVez("oferta-privada.respondida", ({ empresaId, transportistaId, cargaId, ti
   });
 });
 
-onUnaVez("carga.completada", ({ empresaId, cargaId, titulo }) => {
+onUnaVez("carga.completada", ({ empresaId, cargaId, titulo, transportistaNombre }) => {
+  const quien = transportistaNombre ?? "El transportista";
   after(async () => {
     await Promise.allSettled([
       sendPushToUser(empresaId, {
-        title: "Viaje marcado como completado",
-        body: `El transportista marcó "${titulo}" como completado. Confirmá o abrí una disputa: si no respondés en ${DIAS_EN_CONFIRMACION_ABANDONADA} días se cierra solo.`,
+        title: "Carga entregada: confirmá",
+        body: `${quien} marcó "${titulo}" como entregada. Confirmá o abrí una disputa: si no respondés en ${DIAS_EN_CONFIRMACION_ABANDONADA} días se cierra solo.`,
+        url: `/empresa/cargas/${cargaId}`,
+      }),
+      notifyEmpresa(empresaId),
+      // El push no le llega a quien no aceptó notificaciones o cambió de
+      // celular, y esto pide una acción: va también por email.
+      emailViajeCompletado(cargaId, quien).catch((err) =>
+        console.error("[listener] email de viaje completado falló:", err),
+      ),
+    ]);
+  });
+});
+
+onUnaVez("carga.confirmada", ({ cargaId, titulo, transportistaIds }) => {
+  after(async () => {
+    await Promise.allSettled(
+      transportistaIds.flatMap((transportistaId) => [
+        sendPushToUser(transportistaId, {
+          title: "¡Entrega confirmada!",
+          body: `El cliente confirmó la entrega de "${titulo}". Ya podés calificarlo.`,
+          url: `/transportista/cargas/${cargaId}`,
+        }),
+        notifyTransportista(transportistaId),
+      ]),
+    );
+  });
+});
+
+onUnaVez("postulacion.oferta_actualizada", ({ cargaId, empresaId, titulo, transportistaNombre, detalle }) => {
+  after(async () => {
+    await Promise.allSettled([
+      sendPushToUser(empresaId, {
+        title: "Oferta actualizada",
+        body: `${transportistaNombre} actualizó su oferta para "${titulo}": ${detalle}`,
         url: `/empresa/cargas/${cargaId}`,
       }),
       notifyEmpresa(empresaId),
