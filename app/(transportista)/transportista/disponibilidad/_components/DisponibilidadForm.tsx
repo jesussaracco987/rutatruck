@@ -145,9 +145,14 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
   const _init = parseVehiculoInit(inicial?.vehiculo ?? "");
   const [vBase, setVBase] = useState(_init.base);
   const [vVariant, setVVariant] = useState(_init.variant);
-  const [zona, setZona] = useState(inicial?.zona ?? "");
+  // Con viaje, "desde dónde salís" es el origen del viaje: un solo campo. Un
+  // viaje guardado antes con otro origen se muestra con ese origen.
+  const desdeViaje = inicial?.salidaDestino
+    ? locInicial(inicial.salidaDesde, inicial.salidaDesdeLat, inicial.salidaDesdeLng)
+    : null;
+  const [zona, setZona] = useState(desdeViaje?.label ?? inicial?.zona ?? "");
   const [loc, setLoc] = useState<LocationSelection | null>(
-    inicial ? { label: inicial.zona, lat: inicial.lat, lng: inicial.lng } : null,
+    desdeViaje ?? (inicial ? { label: inicial.zona, lat: inicial.lat, lng: inicial.lng } : null),
   );
   const [radioKm, setRadioKm] = useState<number | null>(inicial?.radioKm ?? 50);
   const [regresoVacio, setRegresoVacio] = useState(inicial?.regresoVacio ?? false);
@@ -167,10 +172,6 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
   const [espacioDetalle, setEspacioDetalle] = useState(inicial?.espacioDetalle ?? "");
 
   const [conViaje, setConViaje] = useState(!!inicial?.salidaDestino);
-  const [salidaDesde, setSalidaDesde] = useState(inicial?.salidaDesde ?? "");
-  const [salidaDesdeLoc, setSalidaDesdeLoc] = useState<LocationSelection | null>(
-    locInicial(inicial?.salidaDesde, inicial?.salidaDesdeLat, inicial?.salidaDesdeLng),
-  );
   const [salidaDestino, setSalidaDestino] = useState(inicial?.salidaDestino ?? "");
   const [salidaDestinoLoc, setSalidaDestinoLoc] = useState<LocationSelection | null>(
     locInicial(inicial?.salidaDestino, inicial?.salidaDestinoLat, inicial?.salidaDestinoLng),
@@ -183,7 +184,8 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const vehiculo = buildVehiculo(vBase, vVariant);
-    if (!loc && !zona.trim()) { setError("Escribí desde dónde salís a trabajar."); return; }
+    if (!loc && !zona.trim()) { setError(conViaje ? "Escribí desde dónde salís." : "Escribí desde dónde salís a trabajar."); return; }
+    if (conViaje && !salidaDestino.trim()) { setError("Escribí hacia dónde vas."); return; }
     if (!vehiculo) { setError("Seleccioná el tipo de vehículo completo."); return; }
 
     const hoy = hoyArgentina();
@@ -209,16 +211,14 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
 
       // El viaje necesita coordenadas para dibujarse. Si el texto no se eligió
       // de la lista (o viene de antes, sin coordenadas) se intenta resolver por
-      // nombre. Sin origen, sale de su zona base.
+      // nombre. El origen es siempre la zona de salida.
       let origen: LocationSelection | null = null;
       let destino: LocationSelection | null = null;
       if (conViaje && salidaDestino.trim()) {
         destino = salidaDestinoLoc ?? (await buscarLocalidadExacta(salidaDestino.trim()));
-        origen = salidaDesde.trim()
-          ? salidaDesdeLoc ?? (await buscarLocalidadExacta(salidaDesde.trim()))
-          : base;
+        origen = base;
         if (!destino || !origen) {
-          setError("Elegí el origen y el destino del viaje de la lista de localidades.");
+          setError("Elegí el destino del viaje de la lista de localidades.");
           return;
         }
       }
@@ -445,13 +445,48 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
         </p>
       </div>
 
-      {/* Zona */}
+      {/* Modo: trabajar en la zona o hacer un viaje */}
+      <div>
+        <span style={labelStyle}>¿Qué vas a hacer?</span>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { v: false, titulo: "📍 Trabajo en mi zona", ayuda: "Cargas cerca de donde estoy" },
+            { v: true, titulo: "🛣️ Hago un viaje", ayuda: "Cargas por donde paso" },
+          ].map((o) => {
+            const sel = conViaje === o.v;
+            return (
+              <button
+                key={String(o.v)}
+                type="button"
+                onClick={() => setConViaje(o.v)}
+                aria-pressed={sel}
+                className="flex flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left transition-all"
+                style={{
+                  backgroundColor: sel ? "var(--primary-10)" : "#FFFFFF",
+                  borderColor: sel ? "var(--primary)" : "#E2E8E8",
+                }}
+              >
+                <span className="text-sm font-bold" style={{ color: sel ? "var(--primary)" : "#111827" }}>
+                  {o.titulo}
+                </span>
+                <span className="text-[11px] leading-tight" style={{ color: "#6B7280" }}>
+                  {o.ayuda}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Zona (con viaje: el origen) */}
       <div>
         <label style={labelStyle} htmlFor="zona-input">
-          ¿Desde dónde salís a trabajar?
+          {conViaje ? "Salgo desde" : "¿Desde dónde salís a trabajar?"}
         </label>
         <p className="text-xs mb-2" style={{ color: "#6B7280" }}>
-          Tu ciudad o localidad base — desde donde partís habitualmente
+          {conViaje
+            ? "La ciudad o localidad donde empieza el viaje"
+            : "Tu ciudad o localidad base — desde donde partís habitualmente"}
         </p>
         <LocationAutocomplete
           id="zona-input"
@@ -469,11 +504,31 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
             Seleccioná una opción de la lista
           </p>
         )}
+        {conViaje && (
+          <div className="mt-3">
+            <label className="block text-sm font-semibold mb-1" style={{ color: "#374151" }} htmlFor="viaje-hacia">
+              Voy hacia
+            </label>
+            <LocationAutocomplete
+              id="viaje-hacia"
+              name="salidaDestino"
+              placeholder="Ej: Rosario, Santa Fe"
+              inputClass=""
+              inputStyle={inputStyle}
+              initialValue={salidaDestino}
+              onValueChange={(v) => { setSalidaDestino(v); setSalidaDestinoLoc(null); }}
+              onLocationSelect={(l) => setSalidaDestinoLoc(l)}
+            />
+            <p className="text-xs mt-1" style={{ color: "#6B7280" }}>
+              Quienes tienen cargas por donde pasás te ven en el mapa (tramo aproximado, en línea recta).
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Radio */}
       <div>
-        <span style={labelStyle}>Radio de trabajo</span>
+        <span style={labelStyle}>{conViaje ? "Cargas a cuántos km de la salida" : "Radio de trabajo"}</span>
         <div className="flex gap-2 flex-wrap">
           {radiosConActual(inicial?.radioKm ?? 50).map((r) => (
             <button
@@ -531,76 +586,6 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
             className="mt-2"
             style={inputStyle}
           />
-        )}
-      </div>
-
-      {/* Viaje */}
-      <div>
-        <button
-          type="button"
-          onClick={() => setConViaje(!conViaje)}
-          aria-pressed={conViaje}
-          className="w-full flex items-center justify-between gap-3 rounded-xl border px-4 py-3 text-left transition-all"
-          style={{
-            backgroundColor: conViaje ? "var(--primary-10)" : "#FFFFFF",
-            borderColor: conViaje ? "var(--primary)" : "#E2E8E8",
-          }}
-        >
-          <span>
-            <span className="block text-sm font-bold" style={{ color: conViaje ? "var(--primary)" : "#111827" }}>
-              🛣️ Hago un viaje
-            </span>
-            <span className="block text-xs" style={{ color: "#6B7280" }}>
-              Quienes tienen cargas por donde pasás te ven en el mapa
-            </span>
-          </span>
-          <span
-            className="w-10 h-6 rounded-full relative flex-shrink-0 transition-colors"
-            style={{ backgroundColor: conViaje ? "var(--primary)" : "#D1D5DB" }}
-          >
-            <span
-              className="absolute top-0.5 w-5 h-5 rounded-full bg-white transition-all"
-              style={{ left: conViaje ? "18px" : "2px" }}
-            />
-          </span>
-        </button>
-
-        {conViaje && (
-          <div className="mt-3 space-y-3 pl-3 border-l-2" style={{ borderColor: "var(--primary)" }}>
-            <div>
-              <label className="block text-xs font-semibold mb-1" style={{ color: "#374151" }} htmlFor="viaje-desde">
-                Salgo desde
-              </label>
-              <LocationAutocomplete
-                id="viaje-desde"
-                name="salidaDesde"
-                placeholder={loc ? `${loc.label} (tu zona base)` : "Ej: La Plata"}
-                inputClass=""
-                inputStyle={inputStyle}
-                initialValue={salidaDesde}
-                onValueChange={(v) => { setSalidaDesde(v); setSalidaDesdeLoc(null); }}
-                onLocationSelect={(l) => setSalidaDesdeLoc(l)}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1" style={{ color: "#374151" }} htmlFor="viaje-hacia">
-                Voy hacia
-              </label>
-              <LocationAutocomplete
-                id="viaje-hacia"
-                name="salidaDestino"
-                placeholder="Ej: Rosario, Santa Fe"
-                inputClass=""
-                inputStyle={inputStyle}
-                initialValue={salidaDestino}
-                onValueChange={(v) => { setSalidaDestino(v); setSalidaDestinoLoc(null); }}
-                onLocationSelect={(l) => setSalidaDestinoLoc(l)}
-              />
-            </div>
-            <p className="text-xs" style={{ color: "#6B7280" }}>
-              En el mapa se marca el tramo aproximado (línea recta), no la ruta exacta.
-            </p>
-          </div>
         )}
       </div>
 

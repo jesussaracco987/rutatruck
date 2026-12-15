@@ -8,7 +8,6 @@ import dynamic from "next/dynamic";
 import type { CargaMapItem } from "./MapaCargas";
 import CountdownTimer from "../[id]/_components/CountdownTimer";
 import { getIconoCarga } from "@/lib/iconos-carga";
-import BottomNavTransportista from "../../_components/BottomNavTransportista";
 import FreeTierBanner from "@/app/_components/FreeTierBanner";
 import { TIPO_CARGA_LABELS as TIPO_LABELS } from "@/lib/tipos-carga";
 
@@ -383,7 +382,6 @@ export default function CargasClientWrapper({
         />
       )}
 
-      <BottomNavTransportista />
     </div>
   );
 }

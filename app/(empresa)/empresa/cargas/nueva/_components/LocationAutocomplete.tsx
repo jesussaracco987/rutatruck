@@ -39,9 +39,13 @@ export default function LocationAutocomplete({
   const [active, setActive] = useState(-1);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  // Solo se buscan sugerencias cuando la persona escribe: con un valor ya
+  // cargado (o recién elegido de la lista) la lista no se abre sola.
+  const escribio = useRef(false);
 
   useEffect(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (!escribio.current) return;
     if (value.length < 2) { setSuggestions([]); setOpen(false); return; }
     debounceRef.current = setTimeout(async () => {
       const results = await sugerirLocalidades(value).catch(() => []);
@@ -63,11 +67,14 @@ export default function LocationAutocomplete({
   }, []);
 
   function handleChange(newValue: string) {
+    escribio.current = true;
     setValue(newValue);
     onValueChange?.(newValue);
   }
 
   function select(s: Suggestion) {
+    escribio.current = false;
+    setSuggestions([]);
     setValue(s.label);
     onValueChange?.(s.label);
     onLocationSelect?.({ label: s.label, lat: s.lat, lng: s.lng });
