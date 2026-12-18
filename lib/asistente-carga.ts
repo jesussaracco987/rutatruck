@@ -53,7 +53,7 @@ Reglas de extracción:
 - tipoCargaDetalle: qué se mueve y cuánto, en pocas palabras ("20 pallets de bebidas").
 - peso solo si dice un peso, con el número y la unidad que usó, sin convertir: "28 toneladas" es peso 28 y pesoUnidad tonelada. La cantidad de pallets o cajas va en tipoCargaDetalle.
 - presupuesto solo si dice un monto en pesos. Si no lo dice, null: se acuerda con el transportista.
-- preferenciaCamion: el vehículo pedido, en lenguaje común. "Un semi" es semirremolque, "una chata" es camioneta o camión playo, "un sider" es camión con lona lateral.
+- preferenciaCamion: el vehículo pedido, en lenguaje común. "Un semi" es semirremolque, "una chata" es camioneta o camión playo, "un sider" es camión con lona lateral. Si pide un auto escribí "Auto"; si pide una SUV o una 4x4, "SUV".
 - "Bolsones" son big bags: escribí "big bags" en tipoCargaDetalle (por ejemplo "30 big bags de fertilizante").
 - Pallets, bebidas, electrodomésticos o mercadería en cantidad son mercaderia. paqueteria es solo para cajas o encomiendas sueltas que entran en un vehículo.
 - "Mudanza" es el tipo mudanza; tractores, excavadoras o equipos son maquinaria; cereal, soja, maíz o trigo son granos.

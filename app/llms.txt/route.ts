@@ -26,7 +26,7 @@ ClickCargo funciona en toda Argentina, desde el navegador y como app de Android.
 
 ## Para transportistas, fleteros y comisionistas
 
-- [Encontrar cargas para camiones y utilitarios](${url("/para-transportistas")}): ver cargas en el mapa, recibir avisos de cargas nuevas en un radio de 50, 100 o 200 km o en todo el país, y postularse desde el celular.
+- [Encontrar cargas para camiones y utilitarios](${url("/para-transportistas")}): ver las cargas que publican los dadores de carga en el mapa, recibir avisos de cargas nuevas en un radio de 50, 100, 200, 500 o 1000 km o en todo el país, y postularse desde el celular.
 - Cargas de retorno: el transportista anuncia el viaje que ya va a hacer y el lugar libre que le queda, y recibe aviso de las cargas que le quedan de paso.
 - Sirve con un solo vehículo (utilitario, camioneta, chasis, semirremolque) o con una flota.
 - El flete se cobra directo al cliente.

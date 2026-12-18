@@ -12,8 +12,19 @@ export const RADIOS: Radio[] = [
   { value: 50, label: "50 km" },
   { value: 100, label: "100 km" },
   { value: 200, label: "200 km" },
+  { value: 500, label: "500 km" },
+  { value: 1000, label: "1000 km" },
   { value: null, label: "Todo el país" },
 ];
+
+/** Valor de un `<select>` de radios: "" es sin límite. */
+export function radioToOption(v: number | null): string {
+  return v === null ? "" : String(v);
+}
+
+export function radioFromOption(v: string): number | null {
+  return v === "" ? null : Number(v);
+}
 
 /**
  * Las opciones más el valor ya guardado si quedó de las opciones viejas

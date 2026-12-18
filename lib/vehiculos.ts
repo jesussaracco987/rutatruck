@@ -1,5 +1,7 @@
 /** Etiqueta, emoji y color de cada código de vehículo de DisponibilidadTransportista.vehiculo. */
 export const VEHICULO_META: Record<string, { label: string; emoji: string; color: string }> = {
+  auto:                      { label: "Auto",                      emoji: "🚗", color: "#0F766E" },
+  suv:                       { label: "SUV",                       emoji: "🚙", color: "#0F766E" },
   utilitario:                { label: "Utilitario",                emoji: "🚐", color: "#7C3AED" },
   camioneta:                 { label: "Camioneta",                 emoji: "🛻", color: "#0F766E" },
   tolva_cerealera_comun:     { label: "Tolva común",               emoji: "🚛", color: "#92400E" },
@@ -26,6 +28,31 @@ export const VEHICULO_META: Record<string, { label: string; emoji: string; color
   paletizado:                { label: "Paletizado",                emoji: "📦", color: "#BE185D" },
   batea:                     { label: "Batea",                     emoji: "🪣", color: "#065F46" },
 };
+
+/**
+ * Sugerencias para el campo libre "Vehículo" al publicar o editar una carga
+ * (preferenciaCamion): se puede elegir una o escribir otra cosa.
+ */
+export const VEHICULOS_SUGERIDOS = [
+  "Auto",
+  "SUV",
+  "Utilitario",
+  "Camioneta",
+  "Furgón",
+  "Playo",
+  "Sider",
+  "Chasis",
+  "Chasis con acoplado",
+  "Semirremolque",
+  "Frigorífico",
+  "Volcador",
+  "Batea",
+  "Cisterna",
+  "Portacontenedor",
+  "Carretón",
+  "Tolva",
+  "Jaula",
+];
 
 export function getVehiculoLabel(v: string): string {
   return VEHICULO_META[v]?.label ?? v;
