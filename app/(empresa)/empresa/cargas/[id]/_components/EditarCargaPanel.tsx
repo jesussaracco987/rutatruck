@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Swal from "sweetalert2";
 import { TIPOS_CARGA } from "@/lib/tipos-carga";
+import { VEHICULOS_SUGERIDOS } from "@/lib/vehiculos";
 
 interface CargaEditable {
   id: number;
@@ -383,17 +384,23 @@ export default function EditarCargaPanel({ carga, sinTransportista }: { carga: C
             className={labelClass}
             style={labelStyle}
           >
-            Preferencia de camión
+            Vehículo
           </label>
           <input
             id="edit-preferenciaCamion"
             name="preferenciaCamion"
             type="text"
+            list="edit-vehiculos-sugeridos"
             defaultValue={carga.preferenciaCamion ?? ""}
             className={inputClass}
             style={inputStyle}
-            placeholder="Ej: Camión jaula, semiremolque, etc."
+            placeholder="Ej: auto, SUV, camioneta, semirremolque..."
           />
+          <datalist id="edit-vehiculos-sugeridos">
+            {VEHICULOS_SUGERIDOS.map((v) => (
+              <option key={v} value={v} />
+            ))}
+          </datalist>
         </div>
 
         <div>

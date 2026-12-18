@@ -6,9 +6,9 @@ import { OG_IMAGE, absoluteUrl } from "@/lib/site";
 // congelado en el valor del último deploy.
 export const revalidate = 3600;
 
-const title = "Cargas para camiones y fleteros en Argentina | ClickCargo";
+const title = "Cargas para camiones y dadores de carga en Argentina | ClickCargo";
 const description =
-  "Bolsa de cargas para transportistas: encontrá cargas cerca tuyo y de retorno, recibí avisos por zona y postulate con tu precio desde el celular. Para utilitarios, camiones y flotas.";
+  "Página para buscar cargas para camiones: encontrá dadores de carga cerca tuyo y cargas de retorno, recibí avisos por zona y postulate con tu precio desde el celular. Para utilitarios, camiones y flotas.";
 
 export const metadata: Metadata = {
   title,
@@ -16,6 +16,8 @@ export const metadata: Metadata = {
   keywords: [
     "cargas para camiones",
     "bolsa de cargas",
+    "dadores de carga",
+    "páginas para buscar cargas",
     "buscar cargas",
     "cargas de retorno",
     "viajes de vuelta",

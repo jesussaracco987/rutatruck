@@ -9,6 +9,7 @@ import LocationAutocomplete from "./LocationAutocomplete";
 import { TIPOS_CARGA, TIPO_CARGA_LABELS, placeholderDetalleCarga } from "@/lib/tipos-carga";
 import { formatFechaDia, formatHora } from "@/lib/fechas";
 import { DRAFT_FORMULARIO_KEY } from "@/lib/chat-carga";
+import { VEHICULOS_SUGERIDOS } from "@/lib/vehiculos";
 
 const DRAFT_KEY = DRAFT_FORMULARIO_KEY;
 
@@ -670,18 +671,24 @@ export default function NuevaCargaForm({
                   className={labelClass}
                   style={labelStyle}
                 >
-                  Preferencia de camión
+                  Vehículo
                 </label>
                 <input
                   id="preferenciaCamion"
                   name="preferenciaCamion"
                   type="text"
+                  list="vehiculos-sugeridos"
                   value={fields.preferenciaCamion}
                   onChange={set("preferenciaCamion")}
                   className={inputClass}
                   style={inputStyle}
-                  placeholder="Ej: Furgón, camioneta, semirremolque..."
+                  placeholder="Ej: auto, SUV, camioneta, semirremolque..."
                 />
+                <datalist id="vehiculos-sugeridos">
+                  {VEHICULOS_SUGERIDOS.map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
               </div>
             </div>
 

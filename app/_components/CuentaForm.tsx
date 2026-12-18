@@ -6,7 +6,7 @@ import LocationAutocomplete, {
   type LocationSelection,
 } from "@/app/(empresa)/empresa/cargas/nueva/_components/LocationAutocomplete";
 import VerificarEmailBanner from "@/app/_components/VerificarEmailBanner";
-import { radiosConActual } from "@/lib/radios";
+import { radioFromOption, radioToOption, radiosConActual } from "@/lib/radios";
 import { VERIFICACION_TELEFONO_HABILITADA } from "@/lib/verificacion-telefono";
 
 /** Cada cuánto y hasta cuándo se consulta si llegó el WhatsApp de confirmación. */
@@ -294,24 +294,19 @@ export default function CuentaForm({
               )}
             </div>
             <div>
-              <span style={labelStyle}>Radio</span>
-              <div className="flex gap-2 flex-wrap">
+              <label style={labelStyle} htmlFor="notif-radio">Radio</label>
+              <select
+                id="notif-radio"
+                value={radioToOption(radioKm)}
+                onChange={(e) => setRadioKm(radioFromOption(e.target.value))}
+                style={inputStyle}
+              >
                 {radiosConActual(notifRadioKm).map((r) => (
-                  <button
-                    key={String(r.value)}
-                    type="button"
-                    onClick={() => setRadioKm(r.value)}
-                    className="px-4 py-2 rounded-xl border text-sm font-semibold transition-all"
-                    style={{
-                      backgroundColor: radioKm === r.value ? "var(--primary)" : "#FFFFFF",
-                      borderColor: radioKm === r.value ? "var(--primary)" : "#E2E8E8",
-                      color: radioKm === r.value ? "#FFFFFF" : "#374151",
-                    }}
-                  >
-                    {r.label}
-                  </button>
+                  <option key={String(r.value)} value={radioToOption(r.value)}>
+                    {r.value === null ? r.label : `Hasta ${r.label}`}
+                  </option>
                 ))}
-              </div>
+              </select>
             </div>
           </div>
         )}

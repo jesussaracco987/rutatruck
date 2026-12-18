@@ -6,7 +6,7 @@ import LocationAutocomplete, {
   type LocationSelection,
 } from "@/app/(empresa)/empresa/cargas/nueva/_components/LocationAutocomplete";
 import { useRouter } from "next/navigation";
-import { radiosConActual } from "@/lib/radios";
+import { radioFromOption, radioToOption, radiosConActual } from "@/lib/radios";
 import { hoyArgentina } from "@/lib/chat-carga";
 import {
   ESPACIOS,
@@ -20,6 +20,8 @@ import {
 } from "@/lib/disponibilidad";
 
 const VEHICULO_BASE = [
+  { value: "auto",            label: "Auto",            emoji: "🚗", hasVariant: false },
+  { value: "suv",             label: "SUV",             emoji: "🚙", hasVariant: false },
   { value: "utilitario",      label: "Utilitario",      emoji: "🚐", hasVariant: false },
   { value: "camioneta",       label: "Camioneta",       emoji: "🛻", hasVariant: false },
   { value: "furgon",          label: "Furgón",          emoji: "🚐", hasVariant: false },
@@ -528,24 +530,21 @@ export default function DisponibilidadForm({ inicial, vigenteInicial = false }: 
 
       {/* Radio */}
       <div>
-        <span style={labelStyle}>{conViaje ? "Cargas a cuántos km de la salida" : "Radio de trabajo"}</span>
-        <div className="flex gap-2 flex-wrap">
+        <label style={labelStyle} htmlFor="radio-trabajo">
+          {conViaje ? "Cargas a cuántos km de la salida" : "Radio de trabajo"}
+        </label>
+        <select
+          id="radio-trabajo"
+          value={radioToOption(radioKm)}
+          onChange={(e) => setRadioKm(radioFromOption(e.target.value))}
+          style={inputStyle}
+        >
           {radiosConActual(inicial?.radioKm ?? 50).map((r) => (
-            <button
-              key={String(r.value)}
-              type="button"
-              onClick={() => setRadioKm(r.value)}
-              className="px-4 py-2 rounded-xl border text-sm font-semibold transition-all"
-              style={{
-                backgroundColor: radioKm === r.value ? "var(--primary)" : "#FFFFFF",
-                borderColor: radioKm === r.value ? "var(--primary)" : "#E2E8E8",
-                color: radioKm === r.value ? "#FFFFFF" : "#374151",
-              }}
-            >
-              {r.label}
-            </button>
+            <option key={String(r.value)} value={radioToOption(r.value)}>
+              {r.value === null ? r.label : `Hasta ${r.label}`}
+            </option>
           ))}
-        </div>
+        </select>
       </div>
 
       {/* Espacio */}

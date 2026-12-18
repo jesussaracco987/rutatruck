@@ -175,7 +175,7 @@ const COPY: Record<LandingVariant, Copy> = {
     beneficios: [
       {
         titulo: "Avisos a tu medida",
-        detalle: "Elegís un radio de 50, 100 o 200 km alrededor de tu localidad, o todo el país.",
+        detalle: "Elegís un radio de 50 a 1000 km alrededor de tu localidad, o todo el país.",
       },
       {
         titulo: "Llená el lugar libre",
@@ -197,6 +197,16 @@ const COPY: Record<LandingVariant, Copy> = {
         pregunta: "¿Qué es ClickCargo?",
         respuesta:
           "Es una plataforma argentina para conseguir cargas. Quien necesita enviar algo publica la carga, te llega el aviso si está en tu zona o te queda de paso, y te postulás con tu precio desde el celular.",
+      },
+      {
+        pregunta: "¿Qué páginas hay para buscar cargas para camiones?",
+        respuesta:
+          "ClickCargo es una página y app argentina para buscar cargas para camiones, utilitarios y camionetas. Ves las cargas publicadas en el mapa, filtrás por tu zona y te postulás con tu precio desde el celular.",
+      },
+      {
+        pregunta: "¿Cómo encuentro dadores de carga?",
+        respuesta:
+          "En ClickCargo los dadores de carga publican directamente lo que necesitan mover, desde un flete chico hasta varios camiones. No tenés que salir a buscarlos: te llega un aviso cuando publican una carga en tu zona o en la ruta de tu próximo viaje, y hablás con ellos por chat.",
       },
       {
         pregunta: "¿Cómo consigo cargas de retorno para no volver vacío?",
@@ -242,7 +252,7 @@ const COPY: Record<LandingVariant, Copy> = {
     sobre: {
       titulo: "Bolsa de cargas para transportistas en toda Argentina",
       parrafos: [
-        "ClickCargo es una bolsa de cargas online para camioneros, fleteros, comisionistas y flotas. Ves las cargas publicadas en el mapa, recibís avisos de las que salen cerca tuyo y te postulás con tu precio. El flete lo cobrás directo al cliente.",
+        "ClickCargo es una página para buscar cargas para camiones: una bolsa de cargas online para camioneros, fleteros, comisionistas y flotas. Los dadores de carga (comercios, productores y particulares) publican lo que necesitan mover; vos ves las cargas en el mapa, recibís avisos de las que salen cerca tuyo y te postulás con tu precio. El flete lo cobrás directo al cliente.",
         "Hay cargas de todo tipo: mudanzas, pallets, paquetería, materiales de obra, maquinaria, refrigerados y cereal, con origen y destino en Buenos Aires, Córdoba, Santa Fe, Entre Ríos, Mendoza, el NOA, la Patagonia y el resto del país. Sirve con utilitario, camioneta, chasis, balancín o semirremolque.",
       ],
     },
