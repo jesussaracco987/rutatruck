@@ -1,6 +1,7 @@
 import { verifySession } from "@/lib/dal";
 import { logout } from "@/app/actions/auth";
 import { db } from "@/lib/db";
+import type { Role } from "@prisma/client";
 import { getComisionConfig } from "@/lib/comision";
 import ComisionForm from "./_components/ComisionForm";
 import PrecioPublicacionForm from "./_components/PrecioPublicacionForm";
@@ -16,14 +17,15 @@ export default async function AdminDashboard() {
     );
   }
 
-  const [empresas, transportistas, cargas, disputas, comision, solicitudesPendientes] = await Promise.all([
-    db.user.count({ where: { role: "EMPRESA" } }),
-    db.user.count({ where: { role: "TRANSPORTISTA" } }),
+  const [porRol, cargas, disputas, comision, solicitudesPendientes] = await Promise.all([
+    db.user.groupBy({ by: ["role"], _count: { _all: true } }),
     db.carga.count(),
     db.carga.count({ where: { estado: "DISPUTA" } }),
     getComisionConfig(),
     db.solicitudTransportista.count({ where: { estado: "PENDIENTE" } }),
   ]);
+  // Un cuadro por rol: cada cuenta se cuenta una sola vez, en el de su rol.
+  const cuentas = (role: Role) => porRol.find((r) => r.role === role)?._count._all ?? 0;
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: "#0C1E1E" }}>
@@ -49,11 +51,11 @@ export default async function AdminDashboard() {
       <main className="max-w-2xl mx-auto px-6 py-12 space-y-8">
         <div>
           <h2 className="text-2xl font-bold text-white mb-4">Panel de Administración</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             {[
               {
                 label: "Empresas",
-                value: empresas,
+                value: cuentas("EMPRESA"),
                 href: null,
                 icon: (
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -63,11 +65,31 @@ export default async function AdminDashboard() {
               },
               {
                 label: "Transportistas",
-                value: transportistas,
+                value: cuentas("TRANSPORTISTA"),
                 href: null,
                 icon: (
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 17h.01M12 17h.01M16 17h.01M3 9h18M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2zM9 9V5a3 3 0 016 0v4" />
+                  </svg>
+                ),
+              },
+              {
+                label: "Transportistas con flota",
+                value: cuentas("TRANSPORTISTA_FLOTA"),
+                href: null,
+                icon: (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 17h.01M12 17h.01M16 17h.01M3 9h18M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2zM9 9V5a3 3 0 016 0v4" />
+                  </svg>
+                ),
+              },
+              {
+                label: "Empresa y transportista",
+                value: cuentas("EMPRESA_TRANSPORTISTA"),
+                href: null,
+                icon: (
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
                   </svg>
                 ),
               },
