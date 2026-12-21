@@ -20,9 +20,20 @@ let tokenCache: { token: string; venceEn: number } | null = null;
 function credenciales() {
   const propiedad = process.env.GA4_PROPERTY_ID;
   const email = process.env.GA4_CLIENT_EMAIL;
-  const clave = process.env.GA4_PRIVATE_KEY?.replace(/\\n/g, "\n");
+  const clave = normalizarClave(process.env.GA4_PRIVATE_KEY);
   if (!propiedad || !email || !clave) return null;
   return { propiedad, email, clave };
+}
+
+/**
+ * Deja la clave en PEM válido aunque se haya cargado con las comillas del .env
+ * (Vercel las guarda tal cual), con "\n" escritos o con saltos de Windows.
+ */
+function normalizarClave(valor: string | undefined): string | undefined {
+  if (!valor) return undefined;
+  let clave = valor.trim();
+  if (/^(["'])[\s\S]*\1$/.test(clave)) clave = clave.slice(1, -1);
+  return clave.replace(/\\n/g, "\n").replace(/\r/g, "").trim() + "\n";
 }
 
 export function ga4Configurado(): boolean {
