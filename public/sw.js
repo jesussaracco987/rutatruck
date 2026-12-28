@@ -53,6 +53,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  // Los videos se piden por partes (Range → 206), que la caché no acepta, y
+  // Safari en iPhone no los reproduce si le llega el archivo entero.
+  if (request.headers.has("range")) return;
 
   // En desarrollo (`next dev`) los chunks de /_next/static/ no llevan hash de
   // contenido: el mismo nombre cambia de código en cada edición. El
