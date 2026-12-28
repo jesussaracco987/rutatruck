@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import iconImg from "@/app/assets/icon-bg-transparent.png";
 import { playStoreIntentUrl } from "@/lib/site";
+import InstalarEnIphone from "./InstalarEnIphone";
 
 export default function DescargarPage() {
   const [appUrl, setAppUrl] = useState<string | null>(null);
@@ -96,40 +97,47 @@ export default function DescargarPage() {
           Descargá la app
         </h1>
         <p className="text-sm mb-8" style={{ color: "#6B7280" }}>
-          Escaneá el código QR con tu celular para abrirla, o instalala directamente desde este dispositivo.
+          {isIOS
+            ? "Estamos desarrollando la app para iPhone. Mientras tanto, agregala a tu pantalla de inicio y usala como una app."
+            : "Escaneá el código QR con tu celular para abrirla, o instalala directamente desde este dispositivo."}
         </p>
 
-        {/* QR */}
-        <div
-          className="rounded-2xl p-4 mb-8"
-          style={{ backgroundColor: "#ffffff" }}
-        >
-          {qrUrl ? (
-            <Image
-              src={qrUrl}
-              alt="QR para descargar ClickCargo"
-              width={220}
-              height={220}
-              unoptimized
-            />
-          ) : (
+        {/* En iPhone / iPad no hace falta el QR: ya están en el celular */}
+        {!isIOS && (
+          <>
+            {/* QR */}
             <div
-              className="flex items-center justify-center"
-              style={{ width: 220, height: 220 }}
+              className="rounded-2xl p-4 mb-8"
+              style={{ backgroundColor: "#ffffff" }}
             >
-              <svg className="w-8 h-8 animate-spin" style={{ color: "#9CA3AF" }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-              </svg>
+              {qrUrl ? (
+                <Image
+                  src={qrUrl}
+                  alt="QR para descargar ClickCargo"
+                  width={220}
+                  height={220}
+                  unoptimized
+                />
+              ) : (
+                <div
+                  className="flex items-center justify-center"
+                  style={{ width: 220, height: 220 }}
+                >
+                  <svg className="w-8 h-8 animate-spin" style={{ color: "#9CA3AF" }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* Divider */}
-        <div className="flex items-center gap-3 w-full mb-8">
-          <div className="flex-1 h-px" style={{ backgroundColor: "#1C3030" }} />
-          <span className="text-xs font-semibold" style={{ color: "#4B5563" }}>O</span>
-          <div className="flex-1 h-px" style={{ backgroundColor: "#1C3030" }} />
-        </div>
+            {/* Divider */}
+            <div className="flex items-center gap-3 w-full mb-8">
+              <div className="flex-1 h-px" style={{ backgroundColor: "#1C3030" }} />
+              <span className="text-xs font-semibold" style={{ color: "#4B5563" }}>O</span>
+              <div className="flex-1 h-px" style={{ backgroundColor: "#1C3030" }} />
+            </div>
+          </>
+        )}
 
         {/* Install action */}
         {isInstalled ? (
@@ -139,17 +147,7 @@ export default function DescargarPage() {
             </p>
           </div>
         ) : isIOS ? (
-          <div className="w-full rounded-xl px-4 py-4 text-left space-y-2" style={{ backgroundColor: "#0C1A1A", border: "1px solid #1C3030" }}>
-            <p className="text-xs font-semibold uppercase tracking-wider mb-3" style={{ color: "#9CA3AF" }}>
-              Instalar en iPhone / iPad
-            </p>
-            <p className="text-sm" style={{ color: "#D1D5DB" }}>
-              1. Tocá el botón <strong style={{ color: "#ffffff" }}>Compartir</strong> <span style={{ color: "#4ADE80" }}>⎋</span> en Safari
-            </p>
-            <p className="text-sm" style={{ color: "#D1D5DB" }}>
-              2. Elegí <strong style={{ color: "#ffffff" }}>Agregar a pantalla de inicio</strong>
-            </p>
-          </div>
+          <InstalarEnIphone />
         ) : playStoreHref ? (
           <a
             href={playStoreHref}
